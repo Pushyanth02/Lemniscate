@@ -1,5 +1,5 @@
-# CI for Lemniscate v2.0 — lint, typecheck, unit & security rules tests,
-# PDF worker alignment, full-stack server build, and GitHub Pages export gate.
+# CI for Lemniscate v2.0 — lint (including Firestore rules), typecheck,
+# unit & security tests (bun:test), PDF worker alignment, and Vercel/Next.js production build.
 
 name: CI
 
@@ -42,11 +42,5 @@ jobs:
       - name: PDF worker version alignment
         run: bun run check:pdf-worker
 
-      - name: Full-stack production build
+      - name: Production build (Next.js / Vercel)
         run: bun run build
-
-      - name: GitHub Pages static export build & verification
-        run: |
-          bun run build:pages
-          test -f out/index.html
-          test -f out/.nojekyll

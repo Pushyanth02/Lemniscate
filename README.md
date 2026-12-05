@@ -306,39 +306,37 @@ The repository ships a complete VS Code setup:
 - **`.editorconfig`** keeps every other editor (Vim, JetBrains, the GitHub web
   editor) on the same LF / 2-space / final-newline conventions.
 
-### GitHub & GitHub Pages
+### GitHub
 
-- **CI (`.github/workflows/ci.yml`)**: runs on every push and PR to `main` and `master` — Bun 1.3.14 → ESLint (including `@firebase/eslint-plugin-security-rules`) → `tsc --noEmit` → `bun test` → `check:pdf-worker` → full-stack production build → GitHub Pages static export gate (`out/index.html` + `out/.nojekyll`).
-- **GitHub Pages (`.github/workflows/pages.yml`)**: builds `./out` with `bun run build:pages` (automatically setting `NEXT_PUBLIC_BASE_PATH` for project sites or empty for custom domains / `*.github.io` repos) and publishes via `actions/deploy-pages@v4`. Enable **Settings → Pages → Source: GitHub Actions** in your repository.
+- **CI (`.github/workflows/ci.yml`)**: runs on every push and PR to `main` and `master` — Bun 1.4.5 → ESLint (including `@firebase/eslint-plugin-security-rules`) → `tsc --noEmit` → `bun test` → `check:pdf-worker` → production Next.js build.
 - **Dependabot** (`.github/dependabot.yml`), issue templates (`.github/ISSUE_TEMPLATE/`), PR template, `CODEOWNERS`, `SECURITY.md`, and `CONTRIBUTING.md` are all included.
 
 ---
 
 ## ✦ Deployment
 
-Lemniscate v2.0 supports **two deployment modes** from one codebase:
+Lemniscate v2.0 runs as a full-stack **Next.js 16** application on **Vercel** (`https://lemniscate02.vercel.app/`), combining offline-first IndexedDB storage with authenticated Cloud SQL PostgreSQL API routes (`/api/cloud/*`) and Firebase Auth + Cloud Firestore.
 
-### 1. Full-Stack Server (Cloud SQL PostgreSQL + Firebase Auth & Firestore)
+### Vercel (production)
+
+```bash
+bunx vercel --prod
+```
+
+Configure the Cloud SQL variables from `.env.example` (`SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`) in **Vercel → Project Settings → Environment Variables**, and ensure `lemniscate02.vercel.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**.
+
+`vercel.json` configures production security headers across all routes:
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required for Firebase Google Sign-In popups)
+- Strict `Content-Security-Policy` pinned to Firebase Auth, Cloud Firestore, and the six BYOK AI providers
+- `Cache-Control: no-store` on `/api/*`, `no-cache`/`must-revalidate` on `/sw.js`, and immutable one-year caching on `/fonts/*`
+
+### Self-hosted Node / Cloud SQL
 
 ```bash
 cp .env.example .env          # configure SQL_HOST, SQL_DB_NAME, SQL_USER, SQL_PASSWORD
 bun run db:push               # push Drizzle PostgreSQL schema
 bun run build
 bun run start                 # serves Next.js + authenticated /api/cloud/* routes on :3000
-```
-
-### 2. GitHub Pages & Static Hosts (Firebase Auth + Cloud Firestore + IndexedDB)
-
-```bash
-bun run build:pages           # emits ./out with .nojekyll (safe for GitHub Pages)
-```
-
-For project sites served at `https://<user>.github.io/<repo>/`, set `NEXT_PUBLIC_BASE_PATH=/<repo>` (configured automatically in `.github/workflows/pages.yml`). Add your GitHub Pages domain to **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works seamlessly on Pages.
-
-To smoke-test the static bundle locally:
-
-```bash
-cd out && python3 -m http.server 3210
 ```
 
 ### End-to-end verification
@@ -365,10 +363,10 @@ export code path, run in-process).
 
 ## ✦ Releases
 
-### v2.0 — Cloud Library, Editorial Refresh & GitHub Pages (December 2026)
+### v2.0 — Cloud Library, Editorial Refresh & Vercel Full-Stack (December 2026)
 
 - **Cloud SQL PostgreSQL + Firebase Auth & Firestore**: Optional Google Sign-In with owner-isolated Drizzle PostgreSQL tables (`users`, `books`, `book_chapters`, `bookmarks`, `annotations`, `stories`, `reading_logs`), verified-token Next.js API routes (`/api/cloud/*`), and hardened Firestore security rules (`firestore.rules`) for seamless bi-directional book storage across devices.
-- **GitHub Pages Dual-Mode Build**: Added `bun run build:pages` and `.github/workflows/pages.yml` emitting a clean `./out` static export with `.nojekyll` and automatic `basePath` detection while keeping full-stack Cloud SQL server mode intact.
+- **Vercel Production Hardening**: Updated `vercel.json` with `Cross-Origin-Opener-Policy: same-origin-allow-popups`, Firebase/Firestore-aware CSP headers, and `no-store` caching on `/api/*`.
 - **Visual & Companion Suite Upgrade**: Warm fine-art literary photography, duotone Phosphor icons with custom companion sigils, upgraded 6-provider BYOK catalogs, `⌘K` cross-book search & command palette, read-aloud narration with paragraph highlight sync, SM-2 spaced-repetition flashcards & Markdown study export, custom companion presets, side-by-side Luma Compare mode, library collections, custom covers, and editable reading goals.
 
 ### v1.1 — Mobile layout hardening (October 2026)

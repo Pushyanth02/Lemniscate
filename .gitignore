@@ -34,8 +34,6 @@ yarn-error.log*
 .env*
 !.env.example
 DRAFT_firestore.rules
-/.next-pages/
-/.api-pages-backup/
 
 # vercel
 .vercel

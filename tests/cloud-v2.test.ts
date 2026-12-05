@@ -142,29 +142,36 @@ describe("Lemniscate v2.0 Cloud SQL Schema, Validation & GitHub Pages Readiness"
     expect(readingLogSchema.safeParse({ dateIso: "bad-date", seconds: 900 }).success).toBe(false);
   });
 
-  test("package.json is upgraded to v2.0.0 with Pages and DB scripts", () => {
+  test("package.json is upgraded to v2.0.0 with start and db:push scripts", () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
       version: string;
       scripts: Record<string, string>;
     };
     expect(pkg.version).toBe("2.0.0");
     expect(pkg.scripts.start).toBeDefined();
-    expect(pkg.scripts["build:pages"]).toBeDefined();
     expect(pkg.scripts["db:push"]).toBeDefined();
+    expect(pkg.scripts["build:pages"]).toBeUndefined();
   });
 
-  test("GitHub Pages workflow, build script, and env example are present", () => {
-    expect(existsSync(resolve(ROOT, ".github/workflows/pages.yml"))).toBe(true);
+  test("Vercel configuration, CI workflow, security rules, and env example are properly configured", () => {
     expect(existsSync(resolve(ROOT, ".github/workflows/ci.yml"))).toBe(true);
-    expect(existsSync(resolve(ROOT, "scripts/build-pages.mjs"))).toBe(true);
+    expect(existsSync(resolve(ROOT, ".github/workflows/pages.yml"))).toBe(false);
+    expect(existsSync(resolve(ROOT, "scripts/build-pages.mjs"))).toBe(false);
+    expect(existsSync(resolve(ROOT, "vercel.json"))).toBe(true);
     expect(existsSync(resolve(ROOT, ".env.example"))).toBe(true);
     expect(existsSync(resolve(ROOT, "firebase-blueprint.json"))).toBe(true);
     expect(existsSync(resolve(ROOT, "firestore.rules"))).toBe(true);
     expect(existsSync(resolve(ROOT, "security_spec.md"))).toBe(true);
 
+    const vercelConfig = readFileSync(resolve(ROOT, "vercel.json"), "utf8");
+    expect(vercelConfig).toContain("same-origin-allow-popups");
+    expect(vercelConfig).toContain("firestore.googleapis.com");
+    expect(vercelConfig).toContain("accounts.google.com");
+
     const envExample = readFileSync(resolve(ROOT, ".env.example"), "utf8");
     expect(envExample).toContain("SQL_HOST=");
     expect(envExample).toContain("SQL_USER=");
     expect(envExample).not.toContain("DATABASE_URL");
+    expect(envExample).not.toContain("GITHUB_PAGES");
   });
 });

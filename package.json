@@ -9,11 +9,10 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "ci": "bun run lint && bun run typecheck && bun test && bun run build && bun run build:pages",
+    "ci": "bun run lint && bun run typecheck && bun test && bun run check:pdf-worker && bun run build",
     "build": "NEXT_DIST_DIR=.next-build next build",
-    "build:pages": "node scripts/build-pages.mjs",
     "db:push": "drizzle-kit push --config=src/db/drizzle.config.ts",
-    "clean": "rm -rf .next .next-build out .api-pages-backup",
+    "clean": "rm -rf .next .next-build out",
     "check:pdf-worker": "bun tests/check-pdf-worker.ts",
     "e2e": "bash tests/browser/e2e-journey.sh"
   },

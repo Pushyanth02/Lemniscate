@@ -3,8 +3,7 @@ import "./fonts.css";
 import "./globals.css";
 import { FAQ_ITEMS } from "../lib/faq";
 
-const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
-const SITE_URL = "https://lemniscate.app";
+const SITE_URL = "https://lemniscate02.vercel.app";
 const SITE_DESCRIPTION =
   "Lemniscate 2.0 is a local-first AI reading room with optional encrypted Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or synced across devices, with BYOK AI companions.";
 
@@ -126,11 +125,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: `${BASE_PATH}/favicon.svg`, type: "image/svg+xml" },
-      { url: `${BASE_PATH}/icon.svg`, type: "image/svg+xml", sizes: "512x512" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon.svg", type: "image/svg+xml", sizes: "512x512" },
     ],
-    shortcut: `${BASE_PATH}/favicon.svg`,
-    apple: [{ url: `${BASE_PATH}/apple-touch-icon.png`, sizes: "180x180" }],
+    shortcut: "/favicon.svg",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   openGraph: {
     title: "Lemniscate — Open the reading room",
@@ -212,21 +211,21 @@ export default function RootLayout({
             first paint of the landing hero lands with its real faces. */}
         <link
           rel="preload"
-          href={`${BASE_PATH}/fonts/co3bmX5slCNuHLi8bLeY9MK7whWMhyjYqXtK.woff2`}
+          href="/fonts/co3bmX5slCNuHLi8bLeY9MK7whWMhyjYqXtK.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href={`${BASE_PATH}/fonts/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2`}
+          href="/fonts/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href={`${BASE_PATH}/fonts/co3ZmX5slCNuHLi8bLeY9MK7whWMhyjYrEtImSo.woff2`}
+          href="/fonts/co3ZmX5slCNuHLi8bLeY9MK7whWMhyjYrEtImSo.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
@@ -250,7 +249,8 @@ export default function RootLayout({
         {process.env.NODE_ENV === "production" ? (
           <script
             dangerouslySetInnerHTML={{
-              __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('${BASE_PATH}/sw.js').catch(function(){});});}`,
+              __html:
+                "if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}",
             }}
           />
         ) : null}
