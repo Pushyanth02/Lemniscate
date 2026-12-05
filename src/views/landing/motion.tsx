@@ -4,13 +4,11 @@ import { useRef, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { usePrefs } from "../../lib/store";
 
-/* The house motion signature: a confident deceleration that settles late. */
-export const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
+export const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-/* ---------- magnetic CTA ---------- */
 export function Magnetic({
   children,
-  strength = 0.16,
+  strength = 0.12,
 }: {
   children: ReactNode;
   strength?: number;
@@ -33,7 +31,7 @@ export function Magnetic({
         if (ref.current) ref.current.style.transform = "translate(0,0)";
       }}
       style={{
-        transition: "transform 0.45s cubic-bezier(0.32,0.72,0,1)",
+        transition: "transform 0.25s cubic-bezier(0.22,1,0.36,1)",
         willChange: "transform",
       }}
     >
@@ -42,7 +40,6 @@ export function Magnetic({
   );
 }
 
-/* ---------- hero entrance: heavier blur-up for above-the-fold copy ---------- */
 export function HeroReveal({
   children,
   delay = 0,
@@ -58,9 +55,9 @@ export function HeroReveal({
   return (
     <motion.div
       className={className}
-      initial={off ? false : { opacity: 0, y: 20, filter: "blur(8px)" }}
-      animate={off ? undefined : { opacity: 1, y: 0, filter: "blur(0px)" }}
-      transition={{ duration: 0.9, delay, ease: EASE }}
+      initial={off ? false : { opacity: 0, y: 10 }}
+      animate={off ? undefined : { opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, delay: Math.min(delay, 0.16), ease: EASE }}
     >
       {children}
     </motion.div>
@@ -72,5 +69,5 @@ export const scrollTo = (id: string) =>
     .getElementById(id)
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-export const SECTION_IDS = ["bots", "features", "demo"] as const;
+export const SECTION_IDS = ["demo", "bots", "features", "faq"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];

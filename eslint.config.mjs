@@ -1,10 +1,12 @@
 import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 import reactHooks from "eslint-plugin-react-hooks";
+import firebaseRulesPlugin from "@firebase/eslint-plugin-security-rules";
 
 const eslintConfig = [
   ...nextCoreWebVitals,
   ...nextTypescript,
+  firebaseRulesPlugin.configs["flat/recommended"],
   {
     /* eslint-config-next no longer registers the react-hooks plugin for us,
        so register it here. The rule set below then resolves. */

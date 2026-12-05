@@ -8,9 +8,12 @@ import {
   EyeSlash,
   Key,
   MagicWand,
+  Plus,
   Shield,
   Shuffle,
   SignOut,
+  SlidersHorizontal,
+  Trash,
 } from "@phosphor-icons/react";
 import { usePrefs, useShallow, toast } from "../../../lib/store";
 import {
@@ -28,9 +31,23 @@ import {
   validateKey,
   type ProviderId,
 } from "../../../lib/providers";
-import type { BotId } from "../../../lib/types";
-import { cx } from "../../../lib/utils";
-import { Badge, Button, Panel, Slider, Toggle } from "../../../components/ui";
+import type { BotId, CompanionPreset } from "../../../lib/types";
+import { cx, uid } from "../../../lib/utils";
+import {
+  Badge,
+  Button,
+  Input,
+  Panel,
+  Slider,
+  Textarea,
+  Toggle,
+} from "../../../components/ui";
+import {
+  AnkaaSigil,
+  LumaSigil,
+  OuroSigil,
+  ProviderSigil,
+} from "../../../components/sigils";
 import { ModelPicker } from "../widgets/model-picker";
 import { RateMeter } from "../widgets/rate-meter";
 
@@ -174,20 +191,19 @@ export function AiSection() {
                 onClick={() => switchProvider(p.id)}
                 title={p.freeNote}
                 className={cx(
-                  "group text-left p-3.5 rounded-xl border transition-all press",
+                  "group text-left p-3.5 rounded-xl border transition-colors press",
                   active
-                    ? "border-gold-700/60 bg-gold-500/10 shadow-[0_0_0_3px_var(--acc-soft)]"
+                    ? "border-gold-600/70 bg-gold-500/8"
                     : "border-ink-700 hover:border-ink-600 hover:bg-ink-800/60",
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <span
-                    aria-label={keyed ? "key set" : "no key"}
+                  <ProviderSigil
+                    provider={p.id}
+                    size={17}
                     className={cx(
-                      "w-2 h-2 rounded-full shrink-0 transition-colors",
-                      keyed
-                        ? "bg-ok-500 shadow-[0_0_6px_var(--color-ok-500)]"
-                        : "bg-mist-600/60",
+                      "shrink-0",
+                      active ? "text-gold-500" : "text-mist-400",
                     )}
                   />
                   <span
@@ -198,10 +214,15 @@ export function AiSection() {
                   >
                     {p.label}
                   </span>
+                  {keyed && (
+                    <span className="text-[10px] font-mono uppercase tracking-[0.1em] text-ok-500">
+                      · Keyed
+                    </span>
+                  )}
                   {active && (
-                    <Badge tone="gold" className="ml-auto shrink-0">
-                      active
-                    </Badge>
+                    <span className="ml-auto shrink-0 text-[10px] font-mono uppercase tracking-[0.14em] text-gold-400">
+                      Active
+                    </span>
                   )}
                 </span>
                 <span className="block text-[11px] text-mist-400 mt-1.5 leading-relaxed">
@@ -441,6 +462,8 @@ export function AiSection() {
         </div>
       </Panel>
 
+      <CompanionPresetsPanel />
+
       <Panel className="p-5 sm:p-6">
         <h2 className="font-display text-xl font-medium text-mist-100 mb-4">
           Pacing & quota
@@ -470,5 +493,185 @@ export function AiSection() {
         </div>
       </Panel>
     </>
+  );
+}
+
+function CompanionPresetsPanel() {
+  const { prefs, setPrefs } = usePrefs(
+    useShallow((s) => ({ prefs: s.prefs, setPrefs: s.setPrefs })),
+  );
+  const [bot, setBot] = useState<BotId>("luma");
+  const [name, setName] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [temp, setTemp] = useState(0.5);
+
+  const presets = prefs.companionPresets.filter((p) => p.bot === bot);
+  const activeId = prefs.activePresetByBot[bot] ?? "";
+
+  const addPreset = () => {
+    const cleanName = name.trim();
+    const cleanPrompt = prompt.trim();
+    if (!cleanName || !cleanPrompt) {
+      toast("error", "Give the preset a name and persona instructions.");
+      return;
+    }
+    const created: CompanionPreset = {
+      id: uid("preset"),
+      bot,
+      name: cleanName.slice(0, 64),
+      systemPrompt: cleanPrompt.slice(0, 1200),
+      temperature: temp,
+    };
+    setPrefs({
+      companionPresets: [...prefs.companionPresets, created],
+      activePresetByBot: { ...prefs.activePresetByBot, [bot]: created.id },
+    });
+    setName("");
+    setPrompt("");
+    toast("success", `Saved & activated “${created.name}” for ${bot}.`);
+  };
+
+  const toggleActive = (id: string) => {
+    const copy = { ...prefs.activePresetByBot };
+    if (copy[bot] === id) delete copy[bot];
+    else copy[bot] = id;
+    setPrefs({ activePresetByBot: copy });
+  };
+
+  const removePreset = (id: string) => {
+    const copy = { ...prefs.activePresetByBot };
+    if (copy[bot] === id) delete copy[bot];
+    setPrefs({
+      companionPresets: prefs.companionPresets.filter((p) => p.id !== id),
+      activePresetByBot: copy,
+    });
+    toast("info", "Preset removed.");
+  };
+
+  const BOT_TABS: { id: BotId; label: string; sigil: typeof LumaSigil }[] = [
+    { id: "luma", label: "Luma", sigil: LumaSigil },
+    { id: "ouro", label: "Ouro", sigil: OuroSigil },
+    { id: "ankaa", label: "Ankaa", sigil: AnkaaSigil },
+  ];
+
+  return (
+    <Panel className="p-5 sm:p-6">
+      <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+        <SlidersHorizontal className="w-4 h-4 text-gold-400" />
+        <h2 className="font-display text-xl font-medium text-mist-100">
+          Companion presets
+        </h2>
+      </div>
+      <p className="text-xs text-mist-500 mb-4 leading-relaxed">
+        Tailor how Luma, Ouro, and Ankaa think and write. Activate any preset here
+        or switch on the fly from the reader workbench.
+      </p>
+
+      <div className="flex items-center gap-1.5 mb-4">
+        {BOT_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setBot(t.id)}
+            className={cx(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+              bot === t.id
+                ? "border-gold-600/70 bg-gold-500/10 text-mist-100"
+                : "border-ink-700 bg-ink-875 text-mist-400 hover:text-mist-200",
+            )}
+          >
+            <t.sigil size={14} className="text-gold-500" />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-2 mb-4">
+        {presets.length === 0 ? (
+          <p className="text-xs text-mist-500 py-2">
+            No custom presets for {bot} yet. Add one below.
+          </p>
+        ) : (
+          presets.map((p) => {
+            const isActive = activeId === p.id;
+            return (
+              <div
+                key={p.id}
+                className={cx(
+                  "rounded-xl border p-3.5 flex items-start gap-3 transition-colors",
+                  isActive
+                    ? "border-gold-600/70 bg-gold-500/8"
+                    : "border-ink-700 bg-ink-875",
+                )}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-mist-100 truncate">
+                      {p.name}
+                    </p>
+                    <span className="text-[11px] font-mono text-mist-500 tabular-nums">
+                      · temp {p.temperature.toFixed(1)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-mist-400 mt-1 leading-relaxed line-clamp-2">
+                    {p.systemPrompt}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="xs"
+                    variant={isActive ? "gold" : "outline"}
+                    onClick={() => toggleActive(p.id)}
+                  >
+                    {isActive ? "Active" : "Use"}
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label={`Delete preset ${p.name}`}
+                    onClick={() => removePreset(p.id)}
+                    className="p-1.5 rounded-lg text-mist-500 hover:text-danger-400 hover:bg-danger-500/10 transition-colors"
+                  >
+                    <Trash className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="rounded-xl border border-ink-700 bg-ink-875 p-4 space-y-3">
+        <p className="text-xs font-medium text-mist-200">
+          New {bot.charAt(0).toUpperCase() + bot.slice(1)} preset
+        </p>
+        <Input
+          label="Name"
+          placeholder="e.g. Socratic Seminar or Historical Context"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Textarea
+          label="Persona instructions"
+          rows={2}
+          placeholder="Describe tone, analytical focus, or response structure…"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+        <Slider
+          label={`Temperature (${temp.toFixed(1)})`}
+          value={temp}
+          min={0}
+          max={1.2}
+          step={0.1}
+          onChange={setTemp}
+        />
+        <div className="flex justify-end">
+          <Button size="sm" variant="gold" onClick={addPreset}>
+            <Plus className="w-3.5 h-3.5" />
+            Save preset
+          </Button>
+        </div>
+      </div>
+    </Panel>
   );
 }

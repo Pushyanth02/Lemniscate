@@ -90,7 +90,7 @@ export function Companions() {
                       <p className="font-literata text-[13.5px] leading-relaxed text-paper-ink">
                         By the test he keeps returning to: is it just? is it
                         reasonable? does it belong to a human being?
-                        <span className="ml-2 font-mono text-[8px] tracking-[0.18em] uppercase text-gold-700">
+                        <span className="ml-2 font-mono text-[8px] tracking-[0.18em] uppercase text-gold-600">
                           luma · Book II, ¶2
                         </span>
                       </p>

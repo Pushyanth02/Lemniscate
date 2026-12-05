@@ -22,10 +22,11 @@ export function AboutSection() {
         <p className="text-sm text-mist-400 leading-relaxed flex items-start gap-2.5">
           <Shield className="w-4 h-4 text-gold-500 shrink-0 mt-0.5" />
           <span>
-            Privacy: your library, notes and progress live only in
-            this browser. An optional provider key, when you invoke a
-            companion, sends the relevant excerpts directly to that
-            provider — and nothing else, ever.
+            Privacy: your library works offline in this browser by default.
+            Signing in with Google optionally syncs your books, chapters,
+            bookmarks, highlights, and progress privately to your cloud
+            account. AI companion keys stay in memory only and call your
+            chosen provider directly.
           </span>
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -64,8 +65,8 @@ export function AboutSection() {
               "Luma answers from the active chapter; Ouro builds cached study sets; Ankaa drafts long-form as visible jobs. Without a key, grounded Anchor engines take over.",
             ],
             [
-              "Data",
-              "Stored in IndexedDB under lemniscate. Export anytime from Import & storage. Deleting a document removes its bookmarks, annotations and scenes.",
+              "Data & Cloud Sync",
+              "Cached locally in IndexedDB for instant offline reading and automatically synced to Cloud SQL & Cloud Firestore when signed in with Google. Export anytime from Import & storage.",
             ],
           ].map(([t, b]) => (
             <li key={t} className="flex gap-3">
@@ -83,7 +84,7 @@ export function AboutSection() {
         </ul>
         <p className="mt-6 pt-4 border-t border-ink-700 text-[11px] font-body text-mist-600 flex items-center gap-2 flex-wrap">
           <BookOpen className="w-3.5 h-3.5 text-gold-600 shrink-0" />
-          <span>Lemniscate v1.0 · Cloth &amp; Gilt edition</span>
+          <span>Lemniscate v2.0 · Cloth &amp; Gilt edition</span>
           <span className="opacity-60">·</span>
           <span className="opacity-70">
             Cormorant Garamond &amp; Instrument Sans · reader faces:

@@ -57,26 +57,24 @@ export function Instruments() {
                     )}
                   >
                     <div className={cx("px-5 sm:px-6 pt-5 sm:pt-6", b.well)}>
-                      <div className="flex items-center gap-4 sm:gap-5 pb-5 border-b border-ink-950/40">
+                      <div className="flex items-center gap-4 sm:gap-5 pb-5 border-b border-ink-700/70">
                         <div
                           className={cx(
-                            "w-14 h-14 rounded-full border border-ink-700/60 bg-ink-950/60 flex items-center justify-center shrink-0",
+                            "w-12 h-12 rounded-lg border border-ink-700 bg-ink-850 flex items-center justify-center shrink-0",
                           )}
                         >
-                          <b.Sigil className={cx("w-8 h-8", b.ink)} />
+                          <b.Sigil className={cx("w-7 h-7", b.ink)} />
                         </div>
                         <div className="min-w-0">
                           <h3 className="font-display font-medium text-2xl text-mist-100 leading-tight">
                             {b.name}
                           </h3>
-                          <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-mist-500 mt-1">
+                          <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-mist-500 mt-1">
                             {b.role}
                           </p>
                         </div>
                         <span
-                          className={cx(
-                            "ml-auto font-display italic text-2xl text-gold-700/50 select-none hidden sm:block",
-                          )}
+                          className="ml-auto font-display italic text-2xl text-mist-600 select-none hidden sm:block"
                           aria-hidden
                         >
                           {i === 0 ? "I" : "II"}
@@ -85,12 +83,12 @@ export function Instruments() {
                     </div>
 
                     <div className="p-5 sm:p-6 pt-5 flex flex-col flex-1">
-                      <p className="text-[14px] sm:text-[15px] leading-relaxed text-mist-400 mb-5">
+                      <p className="text-[14px] sm:text-[15px] leading-relaxed text-mist-300 mb-5">
                         {b.line}
                       </p>
 
                       {/* the instrument panel: one hairline chart each */}
-                      <div className="mb-5 rounded-lg border border-ink-700/60 bg-ink-950/60 px-4 pt-4 pb-2">
+                      <div className="mb-5 rounded-lg border border-ink-700 bg-ink-875 px-4 pt-4 pb-2">
                         {b.name === "Meridian" ? (
                           <RouteDiagram />
                         ) : (

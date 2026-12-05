@@ -1,7 +1,13 @@
 import { z } from "zod";
-import type { DocWithContent, QuizQuestion } from "../types";
+import type {
+  DocWithContent,
+  Flashcard,
+  QuizQuestion,
+  StudyData,
+} from "../types";
 import { clamp } from "../utils";
 import { logUsage } from "../data";
+import { getActivePreset } from "../store";
 import { aiConfiguredFor, routeEpoch } from "../meridian";
 import { cacheSwrGet, cacheSet, cachePeek, DAY, HOUR } from "../cache";
 import { MASTER_STUDY } from "../prompts";
@@ -10,7 +16,7 @@ import { freqMap, topKeywords } from "../loa/keywords";
 import { extractiveSummary } from "../loa/summarize";
 import { findCharacters } from "../loa/characters";
 import { cap, chapterText, docText, truncateWords } from "../loa/doc-utils";
-import { clozeQuiz } from "../loa/quiz";
+import { buildFlashcards, clozeQuiz } from "../loa/quiz";
 import { buildStudy } from "../loa/analysis";
 import {
   AiUnavailable,
@@ -51,6 +57,7 @@ const StudySchema = z.object({
 export type OuroTask =
   | "summary"
   | "quiz"
+  | "cards"
   | "guide"
   | "themes"
   | "vocab"
@@ -63,6 +70,8 @@ export interface OuroArtifact {
   title: string;
   body: string; // markdown-lite (**bold**, "- " bullets, "> " quotes)
   quiz?: QuizQuestion[];
+  cards?: Flashcard[];
+  study?: Partial<StudyData>;
   offline: boolean;
   model?: string;
   /** why the Anchor engine served, when it did */
@@ -82,6 +91,11 @@ const TASK_SCHEMA: Partial<Record<OuroTask, z.ZodTypeAny>> = {
         }),
       )
       .min(3),
+  }),
+  cards: z.object({
+    cards: z
+      .array(z.object({ front: z.string().min(4), back: z.string().min(4) }))
+      .min(4),
   }),
   guide: z.object({
     guide: z.array(z.string()).min(3),
@@ -103,11 +117,12 @@ const TASK_SCHEMA: Partial<Record<OuroTask, z.ZodTypeAny>> = {
 const TASK_PROMPT: Record<OuroTask, string> = {
   summary: `Write a precise summary: 120-180 words for a chapter, 200-280 for a whole text (trace the arc, chapter by chapter). JSON: {"summary": string}.`,
   quiz: `Build 6 close-reading quiz questions with 4 options each; every "why" must quote the source sentence. JSON: {"quiz": [{q, options[4], answer, why}]}.`,
+  cards: `Create 8 active-recall spaced-repetition flashcards testing key ideas, motifs, character turns, and vocabulary from the text. Keep fronts crisp (one focused prompt) and backs concise and exact. JSON: {"cards": [{front, back}]}.`,
   guide: `Write a study guide: 4-6 concrete learning objectives plus 5-7 step-by-step close-reading instructions that cite specific passages. JSON: {"objectives": string[], "guide": string[]}.`,
   themes: `Identify 3-5 major themes with evidence notes, plus the key characters and their functions. JSON: {"themes": [{name,note}], "characters": [{name,note}]}.`,
   vocab: `Select 6-8 words worth studying (uncommon or load-bearing), each with its sentence from the text. JSON: {"vocab": [{term,context}]}.`,
   essays: `Write 3 university-level essay prompts that require argument and evidence from the text. JSON: {"essays": string[]}.`,
-  full: `Build the complete study set. JSON: {summary, guide[], objectives[], themes[{name,note}], characters[{name,note}], vocab[{term,context}], quiz[{q,options[4],answer,why}], cards[{front,back}], essays[]}. Summary 150-220 words; 6 quiz questions with sourced "why"; 2-3 essay prompts; everything strictly grounded in the text.`,
+  full: `Build the complete study set. JSON: {summary, guide[], objectives[], themes[{name,note}], characters[{name,note}], vocab[{term,context}], quiz[{q,options[4],answer,why}], cards[{front,back}], essays[]}. Summary 150-220 words; 6 quiz questions with sourced "why"; 6-8 flashcards; 2-3 essay prompts; everything strictly grounded in the text.`,
 };
 
 function scopeText(
@@ -197,19 +212,47 @@ function asQuizArray(v: unknown): QuizQuestion[] {
     .filter((x) => x.q.length > 0 && x.options.length >= 3);
 }
 
+function asCardsArray(v: unknown): Flashcard[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(
+      (x): x is Record<string, unknown> => typeof x === "object" && x !== null,
+    )
+    .map((x) => ({ front: asString(x.front).trim(), back: asString(x.back).trim() }))
+    .filter((x) => x.front.length > 0 && x.back.length > 0);
+}
+
+interface OuroBodyPayload {
+  body: string;
+  quiz?: QuizQuestion[];
+  cards?: Flashcard[];
+  study?: Partial<StudyData>;
+}
+
 function renderOuroBody(
   task: OuroTask,
   data: Record<string, unknown>,
   scopeLabel: string,
-): { body: string; quiz?: QuizQuestion[] } {
+): OuroBodyPayload {
   switch (task) {
-    case "summary":
-      return { body: asString(data.summary) };
+    case "summary": {
+      const summary = asString(data.summary);
+      return { body: summary, study: { summary } };
+    }
     case "quiz": {
       const quiz = asQuizArray(data.quiz);
       return {
         body: `${quiz.length || 6} questions on ${scopeLabel}. Answer, then read the source line beneath each.`,
         quiz,
+        study: { quiz },
+      };
+    }
+    case "cards": {
+      const cards = asCardsArray(data.cards);
+      return {
+        body: `${cards.length} spaced-repetition flashcards on ${scopeLabel}. Flip each card and rate your recall to schedule the next review.`,
+        cards,
+        study: { cards },
       };
     }
     case "guide": {
@@ -221,6 +264,7 @@ function renderOuroBody(
             ? `**Objectives**\n${objectives.map((o) => `- ${o}`).join("\n")}\n\n`
             : "") +
           `**Close-reading steps**\n${guide.map((g, i) => `- ${i + 1}. ${g}`).join("\n")}`,
+        study: { objectives, guide },
       };
     }
     case "themes": {
@@ -232,18 +276,21 @@ function renderOuroBody(
           (chars.length
             ? `\n\n**Cast & function**\n${chars.map((c) => `- **${c.name}** — ${c.note}`).join("\n")}`
             : ""),
+        study: { themes, characters: chars },
       };
     }
     case "vocab": {
       const vocab = asTermContextArray(data.vocab);
       return {
         body: `**Words worth keeping**\n${vocab.map((v) => `- **${v.term}** — ${v.context}`).join("\n")}`,
+        study: { vocab },
       };
     }
     case "essays": {
       const essays = asStringArray(data.essays);
       return {
         body: `**Essay prompts**\n${essays.map((e, i) => `- ${i + 1}. ${e}`).join("\n")}`,
+        study: { essays },
       };
     }
     case "full": {
@@ -255,6 +302,7 @@ function renderOuroBody(
       const vocab = asTermContextArray(data.vocab);
       const essays = asStringArray(data.essays);
       const quiz = asQuizArray(data.quiz);
+      const cards = asCardsArray(data.cards);
       return {
         body:
           `**Summary**\n${summary}\n\n` +
@@ -273,6 +321,18 @@ function renderOuroBody(
             ? `**Essay prompts**\n${essays.map((e, i) => `- ${i + 1}. ${e}`).join("\n")}`
             : ""),
         quiz,
+        cards,
+        study: {
+          summary,
+          objectives,
+          guide,
+          themes,
+          characters,
+          vocab,
+          essays,
+          quiz,
+          cards,
+        },
       };
     }
   }
@@ -282,7 +342,7 @@ function offlineOuroTask(
   doc: DocWithContent,
   chapterIndex: number | null,
   task: OuroTask,
-): { body: string; quiz?: QuizQuestion[] } {
+): OuroBodyPayload {
   const whole = chapterIndex === null;
   const chapters = doc.contentJson.chapters;
   const { label } = scopeText(doc, chapterIndex);
@@ -300,9 +360,19 @@ function offlineOuroTask(
     };
   }
   if (task === "quiz") {
+    const quiz = clozeQuiz(text, 6);
     return {
       body: `Six questions drawn from ${label}. Answer, then read the source line beneath each.`,
-      quiz: clozeQuiz(text, 6),
+      quiz,
+      study: { quiz },
+    };
+  }
+  if (task === "cards") {
+    const cards = buildFlashcards(doc, text);
+    return {
+      body: `${cards.length} active-recall flashcards drawn from ${label}. Flip each card and rate your recall.`,
+      cards,
+      study: { cards },
     };
   }
   if (task === "guide") {
@@ -420,7 +490,9 @@ export async function getOuroArtifact(
   const scope: "chapter" | "whole" =
     chapterIndex === null ? "whole" : "chapter";
   const scopeKey = chapterIndex === null ? "all" : String(chapterIndex);
-  const key = `ouro:${doc.id}:${scopeKey}:${task}:${doc.updatedAt}:${routeEpoch("ouro")}`;
+  const preset = getActivePreset("ouro");
+  const presetTag = preset?.id ?? "default";
+  const key = `ouro:${doc.id}:${scopeKey}:${task}:${doc.updatedAt}:${routeEpoch("ouro")}:${presetTag}`;
   if (!force) {
     const hit = await cacheSwrGet<OuroArtifact>(key, SWR_GRACE_MS);
     if (hit) {
@@ -441,7 +513,7 @@ export async function getOuroArtifact(
   }
   const t0 = performance.now();
   const { text, label } = scopeText(doc, chapterIndex);
-  let out: { body: string; quiz?: QuizQuestion[] } | null = null;
+  let out: OuroBodyPayload | null = null;
   let offline = true;
   let model: string | undefined;
   let reason: OfflineReason = "no-key";
@@ -453,8 +525,9 @@ export async function getOuroArtifact(
           ? null
           : (doc.contentJson.chapters[chapterIndex]?.title ?? null);
       const sys =
-        `${MASTER_STUDY}\n\n` +
-        `Scope: ${label} of "${doc.title}" by ${doc.author}.${chapterTitle ? ` Chapter: "${chapterTitle}".` : ""} Respond ONLY with the JSON object in exactly the shape specified below. ${TASK_PROMPT[task]}`;
+        `${MASTER_STUDY}` +
+        (preset?.systemPrompt ? `\n\nPERSONA DIRECTION: ${preset.systemPrompt}` : "") +
+        `\n\nScope: ${label} of "${doc.title}" by ${doc.author}.${chapterTitle ? ` Chapter: "${chapterTitle}".` : ""} Respond ONLY with the JSON object in exactly the shape specified below. ${TASK_PROMPT[task]}`;
       const msgs: Msg[] = [
         { role: "system", content: sys },
         { role: "user", content: `Text:\n<<<${text}>>>` },
@@ -468,7 +541,7 @@ export async function getOuroArtifact(
           return s ? s.parse(extractJson(r)) : extractJson(r);
         },
         doc.id,
-        task === "full" ? 2200 : 1100,
+        task === "full" ? 2200 : 1200,
       );
       out = renderOuroBody(
         task,
@@ -507,6 +580,8 @@ export async function getOuroArtifact(
     title: `${TASK_TITLES[task]} · ${scope === "whole" ? doc.title : (chTitle ?? "chapter")}`,
     body: out.body,
     quiz: out.quiz,
+    cards: out.cards,
+    study: out.study,
     offline,
     model,
     reason,
@@ -520,6 +595,7 @@ export async function getOuroArtifact(
 export const TASK_TITLES: Record<OuroTask, string> = {
   summary: "Summary",
   quiz: "Quiz",
+  cards: "Flashcards",
   guide: "Study guide",
   themes: "Themes & cast",
   vocab: "Vocabulary",

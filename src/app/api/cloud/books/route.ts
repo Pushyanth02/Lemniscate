@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
+import { upsertBookSchema } from "../../../../lib/cloud-schemas";
+import { listUserBooks, upsertUserBook } from "../../../../db/library";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireApiAuth(req);
+    const rows = await listUserBooks(user.uid);
+    return NextResponse.json({ books: rows }, { status: 200 });
+  } catch (err) {
+    if (err instanceof ApiAuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json(
+      { error: "Unable to list cloud books" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireApiAuth(req);
+    const body: unknown = await req.json().catch(() => null);
+    const parsed = upsertBookSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid book payload" },
+        { status: 400 },
+      );
+    }
+
+    const saved = await upsertUserBook(user.uid, parsed.data);
+    return NextResponse.json({ book: saved }, { status: 200 });
+  } catch (err) {
+    if (err instanceof ApiAuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    if (err instanceof Error && err.message === "FORBIDDEN_BOOK_ACCESS") {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+    return NextResponse.json(
+      { error: "Unable to save book to cloud" },
+      { status: 500 },
+    );
+  }
+}

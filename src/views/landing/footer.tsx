@@ -16,7 +16,7 @@ export function LandingFooter({
   onPrivacy: () => void;
 }) {
   return (
-    <footer className="border-t border-ink-700/60 bg-ink-950 mt-auto">
+    <footer className="border-t border-ink-700 bg-ink-875 mt-auto">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 flex flex-col sm:flex-row sm:items-center justify-between gap-8">
         <div className="flex items-center gap-3">
           <BrandMark size={26} className="text-gold-500" />

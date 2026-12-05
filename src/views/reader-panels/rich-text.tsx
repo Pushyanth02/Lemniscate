@@ -32,7 +32,7 @@ export function RichText({ text }: { text: string }) {
           return (
             <blockquote
               key={i}
-              className="border-l-2 border-gold-600/70 pl-3 my-1 italic opacity-90 font-literata leading-relaxed"
+              className="rounded-md border border-ink-700 bg-ink-850/70 px-3 py-2 my-1 italic text-mist-200 font-literata leading-relaxed"
             >
               <InlineRich text={ln.slice(2)} />
             </blockquote>

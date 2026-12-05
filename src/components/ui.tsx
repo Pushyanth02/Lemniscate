@@ -58,31 +58,27 @@ export function Button({
   ...rest
 }: BtnProps) {
   const v: Record<BtnVariant, string> = {
-    gold: "text-(--acc-ink) border border-gold-600/70 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--acc-hi)_82%,var(--acc)),var(--acc))] hover:brightness-108 active:brightness-92 shadow-[0_1px_0_0_rgb(255_255_255/0.3)_inset,0_10px_24px_-12px_var(--acc-glow)] font-semibold",
+    gold: "bg-gold-500 text-(--acc-ink) border border-gold-600/80 hover:brightness-105 active:brightness-95 font-medium shadow-xs",
     outline:
-      "border border-ink-600 text-mist-200 hover:border-gold-600 hover:text-gold-300 bg-ink-850/60 hover:bg-ink-800/80 shadow-[0_1px_0_0_rgb(244_244_241/0.04)_inset]",
-    ghost: "text-mist-300 hover:text-gold-300 hover:bg-ink-750/80",
+      "border border-ink-600 text-mist-200 bg-ink-850 hover:border-gold-500/70 hover:text-mist-100 hover:bg-ink-800/60",
+    ghost: "text-mist-400 hover:text-mist-100 hover:bg-ink-800/80 border border-transparent",
     danger:
-      "border border-danger-500/50 text-danger-400 hover:bg-danger-500/10 hover:border-danger-500/70",
+      "border border-danger-500/50 text-danger-400 bg-ink-850 hover:bg-danger-500/10 hover:border-danger-500/80",
     subtle:
-      "bg-ink-750 text-mist-200 hover:bg-ink-700 border border-ink-600/50",
+      "bg-ink-800 text-mist-200 hover:bg-ink-750 border border-ink-700",
   };
   const s = {
     xs: "text-xs px-3 py-1.5",
     sm: "text-xs px-3.5 py-2",
-    md: "text-sm px-5 py-2.5",
-    lg: "text-[15px] px-7 py-3",
+    md: "text-sm px-4 py-2",
+    lg: "text-sm px-6 py-2.5",
   }[size];
-  /* Same display-conflict guard as IconBtn: a call-site `hidden` must win
-     over this component's base `inline-flex` (Tailwind resolves equal-
-     specificity display utilities by stylesheet order, not class-attribute
-     order). */
   const callerHides = typeof className === "string" && /\bhidden\b/.test(className);
   return (
     <button
       className={cx(
         callerHides ? null : "inline-flex",
-        "items-center justify-center gap-2 rounded-full font-body font-medium tracking-[0.01em] transition-all duration-200 select-none disabled:opacity-45 disabled:pointer-events-none whitespace-nowrap press",
+        "items-center justify-center gap-2 rounded-lg font-body font-medium transition-all duration-150 select-none disabled:opacity-45 disabled:pointer-events-none whitespace-nowrap shrink-0 press",
         v[variant],
         s,
         className,
@@ -106,11 +102,6 @@ export function IconBtn({
   label: string;
   active?: boolean;
 }) {
-  /* A call-site `hidden` (e.g. "hidden sm:inline-flex") must be able to
-     hide the button. Tailwind resolves same-layer display conflicts by
-     stylesheet order, where this component's base `inline-flex` would
-     beat the caller's `hidden` — so the base display class is dropped
-     whenever the caller brings a display utility of their own. */
   const callerHides = typeof className === "string" && /\bhidden\b/.test(className);
   return (
     <button
@@ -118,10 +109,10 @@ export function IconBtn({
       title={label}
       className={cx(
         callerHides ? null : "inline-flex",
-        "items-center justify-center w-9 h-9 rounded-full transition-all duration-200 press",
+        "items-center justify-center w-9 h-9 rounded-lg transition-colors duration-150 press shrink-0",
         active
-          ? "bg-gold-500/15 text-gold-300 border border-gold-700/50"
-          : "text-mist-400 hover:text-gold-300 hover:bg-ink-750/80 border border-transparent",
+          ? "bg-gold-500/12 text-gold-300 border border-gold-700/60"
+          : "text-mist-400 hover:text-mist-100 hover:bg-ink-800 border border-transparent",
         className,
       )}
       {...rest}
@@ -145,6 +136,8 @@ export function Panel({
   return <div className={cx("panel", className)}>{children}</div>;
 }
 
+/** Editorial metadata readout — zero-pill discipline: clean unboxed
+ *  typography instead of bordered capsules. */
 export function Badge({
   className,
   children,
@@ -157,18 +150,18 @@ export function Badge({
   title?: string;
 }) {
   const t = {
-    muted: "bg-ink-750 text-mist-400 border-ink-600/60",
-    gold: "bg-gold-500/10 text-gold-300 border-gold-700/50",
-    ok: "bg-ok-500/10 text-ok-400 border-ok-500/30",
-    danger: "bg-danger-500/10 text-danger-400 border-danger-500/30",
-    ouro: "bg-ouro-500/10 text-ouro-300 border-ouro-500/30",
-    ankaa: "bg-ankaa-500/10 text-ankaa-300 border-ankaa-500/30",
+    muted: "text-mist-500",
+    gold: "text-gold-300",
+    ok: "text-ok-400",
+    danger: "text-danger-400",
+    ouro: "text-ouro-400",
+    ankaa: "text-ankaa-400",
   }[tone];
   return (
     <span
       title={title}
       className={cx(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-body font-medium uppercase tracking-[0.1em]",
+        "inline-flex items-center gap-1.5 text-[11px] font-mono tracking-wide whitespace-nowrap shrink-0",
         t,
         className,
       )}
@@ -289,14 +282,10 @@ export function Eyebrow({
   return (
     <p
       className={cx(
-        "flex items-center gap-2.5 text-[13px] font-display font-medium uppercase tracking-[0.2em] text-gold-400",
+        "text-xs font-body font-medium tracking-wide text-gold-300",
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="h-px w-6 bg-gold-700/70"
-      />
       {children}
     </p>
   );
@@ -482,7 +471,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex rounded-full border border-ink-600 bg-ink-875 p-0.5 gap-0.5"
+      className="inline-flex rounded-lg border border-ink-700 bg-ink-875 p-1 gap-0.5"
     >
       {options.map((o) => (
         <button
@@ -492,10 +481,10 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "px-3.5 py-1.5 rounded-full text-xs font-body font-medium tracking-wide transition-all press",
+            "px-3 py-1.5 rounded-md text-xs font-body font-medium transition-colors whitespace-nowrap shrink-0 press",
             value === o.value
-              ? "bg-gold-500/15 text-gold-300 border border-gold-700/50"
-              : "text-mist-400 hover:text-mist-200 border border-transparent",
+              ? "bg-ink-850 text-mist-100 shadow-xs border border-ink-700"
+              : "text-mist-500 hover:text-mist-200 border border-transparent",
           )}
         >
           {o.label}
@@ -527,10 +516,10 @@ export function Tabs({
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
           className={cx(
-            "relative px-3.5 py-2.5 text-xs font-body font-medium uppercase tracking-[0.12em] transition-colors whitespace-nowrap inline-flex items-center gap-1.5",
+            "relative px-3.5 py-2.5 text-xs font-body font-medium transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5",
             value === t.id
-              ? "text-gold-300"
-              : "text-mist-500 hover:text-mist-300",
+              ? "text-mist-100"
+              : "text-mist-500 hover:text-mist-200",
           )}
         >
           {t.icon}
@@ -538,7 +527,7 @@ export function Tabs({
           {value === t.id && (
             <motion.span
               layoutId={`tabline-${lineId}`}
-              className="absolute left-2 right-2 -bottom-px h-0.5 bg-gold-500 rounded-full"
+              className="absolute left-1.5 right-1.5 -bottom-px h-0.5 bg-gold-500 rounded-full"
             />
           )}
         </button>
@@ -728,7 +717,8 @@ export function Dialog({
           exit={{ opacity: 0 }}
         >
           <div
-            className="absolute inset-0 bg-ink-950/80 backdrop-blur-md"
+            className="absolute inset-0 backdrop-blur-sm"
+            style={{ background: "var(--surface-backdrop)" }}
             onClick={onClose}
           />
           <motion.div
@@ -736,13 +726,13 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             initial={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.96 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }
             }
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={cx(
-              "relative panel-glass rounded-2xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-float",
+              "relative bg-ink-850 border border-ink-700 rounded-xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-float",
               wide ? "max-w-2xl" : "max-w-md",
             )}
             ref={panelRef}
@@ -834,7 +824,8 @@ export function Sheet({
       {open && (
         <div className="fixed inset-0 z-70">
           <motion.div
-            className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm"
+            className="absolute inset-0 backdrop-blur-xs"
+            style={{ background: "var(--surface-backdrop)" }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -849,21 +840,21 @@ export function Sheet({
             exit={{ x: side === "right" ? "100%" : "-100%" }}
             transition={{
               type: "tween",
-              duration: 0.32,
-              ease: [0.22, 1, 0.36, 1],
+              duration: 0.22,
+              ease: [0.16, 1, 0.3, 1],
             }}
             className={cx(
-              "absolute top-0 bottom-0 w-full bg-ink-875/95 backdrop-blur-xl border-l border-ink-700 shadow-float flex flex-col safe-top safe-bottom",
+              "absolute top-0 bottom-0 w-full bg-ink-850 border-ink-700 shadow-float flex flex-col safe-top safe-bottom",
               width,
               side === "right" ? "right-0 border-l" : "left-0 border-r",
             )}
             ref={panelRef}
             tabIndex={-1}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-ink-700 shrink-0">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-ink-700 shrink-0">
               <h2
                 id={titleId}
-                className="font-display font-medium text-[15px] uppercase tracking-[0.18em] text-gold-300"
+                className="font-display font-semibold text-lg text-mist-100"
               >
                 {title}
               </h2>
@@ -992,7 +983,7 @@ export function ToastHost() {
 export function Reveal({
   children,
   delay = 0,
-  y = 20,
+  y = 12,
   className,
 }: {
   children: ReactNode;
@@ -1006,10 +997,10 @@ export function Reveal({
   return (
     <motion.div
       className={className}
-      initial={off ? false : { opacity: 0, y, filter: "blur(6px)" }}
-      whileInView={off ? undefined : { opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, margin: "-70px" }}
-      transition={{ duration: 0.7, delay, ease: [0.32, 0.72, 0, 1] }}
+      initial={off ? false : { opacity: 0, y }}
+      whileInView={off ? undefined : { opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.32, delay: Math.min(delay, 0.12), ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
     </motion.div>
@@ -1027,10 +1018,10 @@ export function PageFade({
   return (
     <motion.div
       key={id}
-      initial={motionOff ? false : { opacity: 0, y: 10 }}
+      initial={motionOff ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={motionOff ? undefined : { opacity: 0, y: -6 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      exit={motionOff ? undefined : { opacity: 0, y: -4 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
     </motion.div>

@@ -114,7 +114,7 @@ function ensureFree(model: string, bot: BotId): string {
 const FAST_FAMILIES = [
   "nemotron-3.5-lightning",
   "gemma-4-26b",
-  "gemini-3.5-flash",
+  "gemini-4-hydrogen",
   "gemini-3.1-flash-lite",
   "qwen-3.8-27b",
   "grok-4.20",
@@ -129,13 +129,15 @@ const FAST_FAMILIES = [
 const BIG_FAMILIES = [
   "nemotron-3-ultra",
   "nemotron-3-super",
+  "gemini-4-neon",
+  "gemini-4-carbon",
   "gemma-4-31b",
+  "gpt-oss-120b",
   "mistral-medium-3",
   "magistral-medium",
   "grok-4.7",
   "grok-4.20",
   "devstral",
-  "gemini-3.5-pro",
   "llama-3.3-70b",
   "qwen-3.8-27b",
 ];
@@ -145,6 +147,8 @@ const BIG_FAMILIES = [
 const CREATIVE_FAMILIES = [
   "inkling",
   "nemotron-3-ultra",
+  "gemini-4-carbon",
+  "gemini-4-neon",
   "grok-4.7",
   "gemma-4-31b",
   "grok-4.20",
@@ -305,11 +309,10 @@ export function aiConfiguredFor(bot: BotId): boolean {
    ════════════════════════════════════════════════════════════════ */
 
 /** Default model for a bot on a provider: OpenRouter keeps the curated
- *  per-bot free defaults; direct providers use the registry's default. */
+ *  per-bot free defaults; direct providers use their companion-tuned default. */
 export function defaultModelFor(provider: ProviderId, bot: BotId): string {
-  return provider === "openrouter"
-    ? DEFAULT_MODELS[bot]
-    : PROVIDERS[provider].defaultModel;
+  if (provider === "openrouter") return DEFAULT_MODELS[bot];
+  return PROVIDERS[provider].defaultModelsByBot?.[bot] ?? PROVIDERS[provider].defaultModel;
 }
 
 /** The raw configured head for a bot on a provider, before any resolution.
@@ -1213,4 +1216,72 @@ export function routeSummaryFor(bot: BotId): string {
     return `${label}, failing over to ${order.length - 1} other keyed provider${order.length === 2 ? "" : "s"}`;
   }
   return label;
+}
+
+/** Stream directly against one explicit (provider, model) target through
+ *  Meridian's rate limiter, daily quota, usage ledger, and deadline guards.
+ *  Powers Luma's side-by-side Model Comparison mode. */
+export async function streamDirectModel(call: {
+  bot: BotId;
+  kind: string;
+  provider: ProviderId;
+  model: string;
+  messages: ChatMessage[];
+  onDelta: (chunk: string) => void;
+  signal?: AbortSignal;
+  maxTokens?: number;
+  temperature?: number;
+  topP?: number;
+  docId?: string | null;
+}): Promise<{ text: string; tokens: number | null; latencyMs: number; provider: ProviderId; model: string }> {
+  if (!hasKey(call.provider)) {
+    throw new MeridianError(
+      "auth",
+      `No ${PROVIDERS[call.provider].label} key set — add one in Settings.`,
+    );
+  }
+  const safeModel =
+    call.provider === "openrouter" ? ensureFree(call.model, call.bot) : call.model;
+  await rateWait();
+  await quotaCheck();
+  const at = performance.now();
+  try {
+    const { text, tokens } = await providerStreamOnce(
+      call.messages,
+      safeModel,
+      call.onDelta,
+      call.signal,
+      {
+        maxTokens: call.maxTokens,
+        temperature: call.temperature,
+        topP: call.topP,
+      },
+      call.provider,
+      streamProfileFor(call.kind),
+    );
+    const latencyMs = Math.round(performance.now() - at);
+    observeModel(call.bot, call.provider, safeModel, true, latencyMs);
+    void logUsage(
+      call.bot,
+      call.kind,
+      estTokens(text, tokens),
+      latencyMs,
+      "ok",
+      call.docId ?? null,
+      ledgerModel(call.provider, safeModel),
+    );
+    incrementDailyCount();
+    return { text, tokens, latencyMs, provider: call.provider, model: safeModel };
+  } catch (e) {
+    const { kind, message } = classifyFailure(e);
+    observeModel(
+      call.bot,
+      call.provider,
+      safeModel,
+      false,
+      Math.round(performance.now() - at),
+    );
+    if (kind === "aborted") throw new MeridianError("aborted", "Stopped.");
+    throw new MeridianError(kind, message);
+  }
 }

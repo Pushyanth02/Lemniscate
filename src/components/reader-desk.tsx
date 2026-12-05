@@ -419,31 +419,33 @@ function MarksLedger({
       {marks.map((m) => (
         <li
           key={m.id}
-          className="relative rounded-lg border border-ink-700/70 bg-ink-850/80 pl-3.5 pr-8 py-2.5"
+          className="relative rounded-lg border border-ink-700 bg-ink-875 px-3.5 pr-8 py-2.5"
         >
-          <span
-            className="absolute left-0 top-2 bottom-2 w-1 rounded-full"
-            style={{ background: SWATCH[m.color] ?? SWATCH.gold }}
-            aria-hidden
-          />
-          <p className="font-literata text-[12.5px] italic leading-snug text-mist-200 line-clamp-2">
+          <p className="font-literata text-[12.5px] italic leading-snug text-mist-100 line-clamp-2">
             &ldquo;{m.text}&rdquo;
           </p>
           {m.note && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-gold-300/90">
+            <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-gold-300">
               <PenNib className="w-3 h-3 mt-0.5 shrink-0 text-gold-500" />
               {m.note}
             </p>
           )}
-          <p className="mt-1.5 font-mono text-[9px] tracking-[0.14em] uppercase text-mist-600">
-            {CHAPTERS[m.chapter]?.kicker ?? "Excerpt"} · ¶{m.para + 1}
-            {m.note ? " · note" : ""}
+          <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase text-mist-500">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ background: SWATCH[m.color] ?? SWATCH.gold }}
+              aria-hidden
+            />
+            <span>
+              {CHAPTERS[m.chapter]?.kicker ?? "Excerpt"} · ¶{m.para + 1}
+              {m.note ? " · note" : ""}
+            </span>
           </p>
           <button
             type="button"
             onClick={() => onDelete(m.id)}
             aria-label={`Remove mark: ${m.text.slice(0, 40)}`}
-            className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-md text-mist-600 hover:text-danger-400 hover:bg-ink-750 transition-colors"
+            className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-md text-mist-500 hover:text-danger-400 hover:bg-ink-800 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -646,20 +648,16 @@ export default function ReaderDesk() {
                   onClick={() => goto(i)}
                   aria-current={isActive ? "true" : undefined}
                   className={cx(
-                    "relative w-full flex items-baseline gap-3 rounded-lg px-3 py-2 text-left transition-colors",
-                    isActive ? "bg-ink-800" : "hover:bg-ink-800/60",
+                    "w-full flex items-baseline gap-3 rounded-lg px-3 py-2 text-left transition-colors border",
+                    isActive
+                      ? "bg-ink-800 border-ink-700"
+                      : "border-transparent hover:bg-ink-800/60",
                   )}
                 >
-                  {isActive && (
-                    <span
-                      className="absolute left-0 top-2.5 bottom-2.5 w-0.5 rounded-full bg-gold-500"
-                      aria-hidden
-                    />
-                  )}
                   <span
                     className={cx(
                       "font-mono text-[10px] tabular-nums shrink-0",
-                      isActive ? "text-gold-400" : "text-mist-600",
+                      isActive ? "text-gold-400" : "text-mist-500",
                     )}
                   >
                     {String(i + 1).padStart(2, "0")}
@@ -667,7 +665,7 @@ export default function ReaderDesk() {
                   <span
                     className={cx(
                       "font-display text-[14px] leading-snug",
-                      isActive ? "text-gold-300" : "text-mist-400",
+                      isActive ? "text-mist-100 font-medium" : "text-mist-400",
                     )}
                   >
                     {c.title}
@@ -722,7 +720,7 @@ export default function ReaderDesk() {
                 aria-current={i === chapter ? "true" : undefined}
                 onClick={() => goto(i)}
                 className={cx(
-                  "shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-mono transition-colors",
+                  "shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-mono transition-colors whitespace-nowrap",
                   i === chapter
                     ? "border-gold-600/60 bg-gold-500/15 text-paper-ink"
                     : "border-paper-300 text-paper-ink-soft",

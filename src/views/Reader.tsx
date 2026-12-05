@@ -18,6 +18,16 @@ import {
   Crosshair,
   ArrowLeft,
   Keyboard,
+  SpeakerHigh,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  X,
+  Sparkle,
+  Translate,
+  Scales,
+  TextAa,
 } from "@phosphor-icons/react";
 import { useNav, usePrefs, useShallow, toast } from "../lib/store";
 import {
@@ -31,6 +41,7 @@ import {
 } from "../lib/data";
 import { globalChunkCount, chapterAtChunk } from "../lib/engine";
 import { accentColor } from "../lib/accents";
+import { addReadingSeconds } from "../lib/reading-log";
 import type {
   AnnotationColor,
   AnnotationRow,
@@ -79,8 +90,14 @@ function markBackground(color: AnnotationColor, theme: string): string {
 }
 
 export default function Reader() {
-  const { docId, sub, go } = useNav(
-    useShallow((s) => ({ docId: s.docId, sub: s.sub, go: s.go })),
+  const { docId, sub, pendingChunk, consumePendingChunk, go } = useNav(
+    useShallow((s) => ({
+      docId: s.docId,
+      sub: s.sub,
+      pendingChunk: s.pendingChunk,
+      consumePendingChunk: s.consumePendingChunk,
+      go: s.go,
+    })),
   );
   const docQ = useDoc(docId);
   const doc = docQ.data;
@@ -118,18 +135,33 @@ export default function Reader() {
   const [tocOpen, setTocOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<CompanionTab>("luma");
-  /* A question seeded into Luma's composer from elsewhere in the reader
-     (the Scene Atlas' “Ask Luma”) — consumed on nonce change. */
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const [lumaSeed, setLumaSeed] = useState<{
     question: string;
     nonce: number;
+    autoSend?: boolean;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scenesMode, setScenesMode] = useState(false);
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
+  const [flashIdx, setFlashIdx] = useState<number | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [bmOpen, setBmOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [speechRate, setSpeechRate] = useState(1);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceUri, setVoiceUri] = useState("");
+  const [autoScrollAudio, setAutoScrollAudio] = useState(true);
   const [sel, setSel] = useState<{
     gi: number;
     start: number;
@@ -187,9 +219,15 @@ export default function Reader() {
   useEffect(() => {
     if (!doc || initialized.current) return;
     initialized.current = true;
-    const start = clamp(doc.lastChunkIndex, 0, Math.max(0, total - 1));
+    const queued = consumePendingChunk();
+    const rawStart = queued !== null ? queued : doc.lastChunkIndex;
+    const start = clamp(rawStart, 0, Math.max(0, total - 1));
     setChunkIdx(start);
     setFocusIdx(start);
+    if (queued !== null) {
+      setFlashIdx(start);
+      window.setTimeout(() => setFlashIdx((cur) => (cur === start ? null : cur)), 2400);
+    }
     if (sub === "luma") {
       setDrawerTab("luma");
       setDrawerOpen(true);
@@ -202,6 +240,17 @@ export default function Reader() {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey, total, sub]);
+
+  /* Log active reading time every 15s while this book is open and visible */
+  useEffect(() => {
+    if (!docKey) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        addReadingSeconds(15);
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [docKey]);
 
   /* debounced progress persistence — depends only on primitives so background
      refetches (which change the doc object identity) can't restart the timer
@@ -242,6 +291,20 @@ export default function Reader() {
     },
     [],
   );
+
+  /* Jump immediately when Command Palette targets a passage inside the already-open book */
+  useEffect(() => {
+    if (!initialized.current || pendingChunk === null || total <= 0) return;
+    const target = consumePendingChunk();
+    if (target === null) return;
+    const clamped = clamp(target, 0, Math.max(0, total - 1));
+    setScenesMode(false);
+    setChunkIdx(clamped);
+    setFocusIdx(clamped);
+    setFlashIdx(clamped);
+    window.setTimeout(() => setFlashIdx((cur) => (cur === clamped ? null : cur)), 2400);
+    requestAnimationFrame(() => scrollToChunk(clamped, "smooth"));
+  }, [pendingChunk, total, consumePendingChunk, scrollToChunk]);
 
   /* scroll tracking */
   useEffect(() => {
@@ -338,6 +401,117 @@ export default function Reader() {
     return () => window.cancelAnimationFrame(id);
   }, [scenesMode, scrollToChunk]);
 
+  /* ---------------- Read-aloud narration (Web Speech API) ---------------- */
+  const speechGenRef = useRef(0);
+  const autoScrollAudioRef = useRef(autoScrollAudio);
+  autoScrollAudioRef.current = autoScrollAudio;
+  const speechRateRef = useRef(speechRate);
+  speechRateRef.current = speechRate;
+  const voiceUriRef = useRef(voiceUri);
+  voiceUriRef.current = voiceUri;
+  const voicesRef = useRef(voices);
+  voicesRef.current = voices;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list.length > 0) setVoices(list);
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", loadVoices);
+    };
+  }, []);
+
+  const stopNarration = useCallback(() => {
+    speechGenRef.current++;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        /* ignore */
+      }
+    }
+    setSpeaking(false);
+    setSpeakingIdx(null);
+  }, []);
+
+  const speakFrom = useCallback(
+    (startGi: number) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        toast("error", "Read-aloud narration isn’t supported in this browser.");
+        return;
+      }
+      if (total <= 0) return;
+      const gi = clamp(startGi, 0, total - 1);
+      const text = currentChunkText(chapters, gi).trim();
+      if (!text) {
+        if (gi + 1 < total) {
+          speakFrom(gi + 1);
+        } else {
+          stopNarration();
+        }
+        return;
+      }
+      speechGenRef.current++;
+      const gen = speechGenRef.current;
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        /* ignore */
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = speechRateRef.current;
+      const chosen = voicesRef.current.find((v) => v.voiceURI === voiceUriRef.current);
+      if (chosen) utter.voice = chosen;
+
+      setSpeaking(true);
+      setSpeakingIdx(gi);
+      setChunkIdx(gi);
+      setFocusIdx(gi);
+      if (autoScrollAudioRef.current && !scenesModeRef.current) {
+        requestAnimationFrame(() => {
+          const el = chunkRefs.current.get(gi);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+
+      utter.onend = () => {
+        if (speechGenRef.current !== gen) return;
+        if (gi + 1 < total) {
+          speakFrom(gi + 1);
+        } else {
+          setSpeaking(false);
+          setSpeakingIdx(null);
+          toast("info", "Finished reading the book aloud.");
+        }
+      };
+      utter.onerror = (ev) => {
+        if (speechGenRef.current !== gen) return;
+        if (ev.error === "canceled" || ev.error === "interrupted") return;
+        setSpeaking(false);
+        setSpeakingIdx(null);
+      };
+      window.speechSynthesis.speak(utter);
+    },
+    [chapters, total, stopNarration],
+  );
+
+  useEffect(() => () => stopNarration(), [stopNarration, docKey]);
+
+  const askLumaInline = useCallback(
+    (prompt: string) => {
+      setSel(null);
+      window.getSelection()?.removeAllRanges();
+      setLumaSeed({ question: prompt, nonce: Date.now(), autoSend: true });
+      setDrawerTab("luma");
+      setDrawerOpen(true);
+    },
+    [],
+  );
+
   /* keyboard shortcuts */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -367,7 +541,13 @@ export default function Reader() {
       else if (e.key === "f" || e.key === "F")
         setReader({ focusMode: !rs.focusMode });
       else if (e.key === "t" || e.key === "T") setTocOpen(true);
-      else if (e.key === "l" || e.key === "L") {
+      else if (e.key === "r" || e.key === "R") {
+        setAudioOpen((v) => {
+          const next = !v;
+          if (!next) stopNarration();
+          return next;
+        });
+      } else if (e.key === "l" || e.key === "L") {
         setDrawerTab("luma");
         setDrawerOpen(true);
       } else if (e.key === "s" || e.key === "S") setScenesMode((v) => !v);
@@ -382,7 +562,7 @@ export default function Reader() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [chapterIndex, gotoChapter, rs.focusMode, setReader]);
+  }, [chapterIndex, gotoChapter, rs.focusMode, setReader, stopNarration]);
 
   /* text selection → annotation candidate */
   const onMouseUp = useCallback(() => {
@@ -506,15 +686,14 @@ export default function Reader() {
         } as React.CSSProperties
       }
     >
-      {/* ───────── reader toolbar — glass overlay, responsive ───────── */}
-      {/* The chrome is always warm dark glass (panel-glass), so its text is
-          fixed light regardless of reader theme — the old theme-following
-          colors sank below legibility in the light/sepia themes. */}
+      {/* Reader toolbar — theme-aware hairline chrome */}
       <div
-        className="sticky top-14 z-30 panel-glass border-b"
-        style={{ borderColor: "rgb(46 39 30 / 0.75)" }}
+        className={cx(
+          "sticky z-20 border-b border-ink-700 bg-ink-900/95 backdrop-blur-md",
+          rs.focusMode ? "top-0" : "top-14",
+        )}
       >
-        <div className="max-w-5xl mx-auto px-3 sm:px-5 lg:px-6 h-14 flex items-center gap-1.5 sm:gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-13 flex items-center gap-1.5 sm:gap-2">
           <IconBtn
             label="Back to library"
             onClick={() => go("library")}
@@ -526,14 +705,26 @@ export default function Reader() {
           <div className="min-w-0 flex-1 px-1">
             <p className="text-[12px] sm:text-[13px] font-body truncate leading-tight text-mist-400">
               <span className="text-mist-100 font-medium">{doc.title}</span>
-              <span className="mx-1.5 opacity-40">·</span>
+              <span className="mx-1.5 opacity-45">·</span>
               <span className="hidden sm:inline">{chapter?.title}</span>
               <span className="sm:hidden">Ch. {chapterIndex + 1}</span>
             </p>
           </div>
 
-          {/* Primary toolbar cluster — icons always visible */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <IconBtn
+              label="Read aloud (r)"
+              onClick={() => {
+                setAudioOpen((v) => {
+                  const next = !v;
+                  if (!next) stopNarration();
+                  return next;
+                });
+              }}
+              active={audioOpen || speaking}
+            >
+              <SpeakerHigh className="w-4 h-4" />
+            </IconBtn>
             <IconBtn
               label="Search in document ( / )"
               onClick={() => setSearchOpen((v) => !v)}
@@ -560,14 +751,11 @@ export default function Reader() {
             </IconBtn>
             <IconBtn
               label="Companions: Luma, Ouro & Ankaa (l)"
-              onClick={() => {
-                setDrawerOpen(true);
-              }}
+              onClick={() => setDrawerOpen((v) => !v)}
               active={drawerOpen}
             >
               <ChatText className="w-4 h-4" />
             </IconBtn>
-            {/* Settings only on sm+ — hidden behind drawer on mobile */}
             <IconBtn
               label="Reader settings"
               onClick={() => setSettingsOpen(true)}
@@ -587,21 +775,13 @@ export default function Reader() {
           </div>
         </div>
 
-        {/* sleeker progress bar — gradient with subtle glow */}
-        <div
-          className="relative h-0.75 w-full overflow-hidden"
-          style={{
-            background: isPaper
-              ? "rgb(69 59 42 / 0.5)"
-              : "color-mix(in srgb, var(--r-border) 60%, transparent)",
-          }}
-        >
+        {/* Hairline reading progress bar */}
+        <div className="relative h-0.5 w-full bg-ink-800 overflow-hidden">
           <div
-            className="absolute inset-y-0 left-0 rounded-r-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="absolute inset-y-0 left-0 transition-[width] duration-300 ease-out"
             style={{
               width: `${progress}%`,
-              background: `linear-gradient(90deg, color-mix(in srgb, ${accentHex} 60%, transparent), ${accentHex})`,
-              boxShadow: `0 0 8px color-mix(in srgb, ${accentHex} 70%, transparent)`,
+              background: accentHex,
             }}
             role="progressbar"
             aria-valuenow={Math.round(progress)}
@@ -610,6 +790,120 @@ export default function Reader() {
             aria-label="Reading progress"
           />
         </div>
+
+        {audioOpen && (
+          <div className="border-t border-ink-700 bg-ink-875/95 backdrop-blur-md">
+            <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-2 flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+              <div className="flex items-center gap-1">
+                <IconBtn
+                  label="Previous paragraph"
+                  onClick={() => speakFrom(Math.max(0, (speakingIdx ?? chunkIdx) - 1))}
+                  className="w-8 h-8"
+                >
+                  <SkipBack className="w-3.5 h-3.5" />
+                </IconBtn>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (speaking) stopNarration();
+                    else speakFrom(speakingIdx ?? chunkIdx);
+                  }}
+                  aria-label={speaking ? "Pause narration" : "Play narration"}
+                  className="h-8 px-3 rounded-lg bg-gold-500 text-(--acc-ink) hover:bg-gold-400 transition-colors inline-flex items-center gap-1.5 font-medium"
+                >
+                  {speaking ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" weight="fill" />
+                      <span>Pause</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" weight="fill" />
+                      <span>Listen</span>
+                    </>
+                  )}
+                </button>
+                <IconBtn
+                  label="Next paragraph"
+                  onClick={() =>
+                    speakFrom(Math.min(Math.max(0, total - 1), (speakingIdx ?? chunkIdx) + 1))
+                  }
+                  className="w-8 h-8"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </IconBtn>
+              </div>
+
+              <span className="font-mono text-[11px] text-mist-400 tabular-nums">
+                Paragraph {(speakingIdx ?? chunkIdx) + 1} / {Math.max(1, total)}
+              </span>
+
+              <div className="flex items-center gap-2 ml-auto flex-wrap">
+                <label className="inline-flex items-center gap-1.5 text-mist-400">
+                  <span className="hidden sm:inline text-[11px]">Speed</span>
+                  <select
+                    aria-label="Narration speed"
+                    value={speechRate}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setSpeechRate(next);
+                      speechRateRef.current = next;
+                      if (speaking && speakingIdx !== null) speakFrom(speakingIdx);
+                    }}
+                    className="h-7 rounded-md border border-ink-700 bg-ink-850 px-2 text-xs text-mist-200 font-mono tabular-nums"
+                  >
+                    {[0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
+                      <option key={r} value={r}>
+                        {r}×
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {voices.length > 0 && (
+                  <select
+                    aria-label="Narration voice"
+                    value={voiceUri}
+                    onChange={(e) => {
+                      setVoiceUri(e.target.value);
+                      voiceUriRef.current = e.target.value;
+                      if (speaking && speakingIdx !== null) speakFrom(speakingIdx);
+                    }}
+                    className="h-7 max-w-44 rounded-md border border-ink-700 bg-ink-850 px-2 text-xs text-mist-200 truncate"
+                  >
+                    <option value="">System default voice</option>
+                    {voices.slice(0, 40).map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <label className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-mist-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoScrollAudio}
+                    onChange={(e) => setAutoScrollAudio(e.target.checked)}
+                    className="accent-gold-500"
+                  />
+                  Follow text
+                </label>
+
+                <IconBtn
+                  label="Close read aloud"
+                  onClick={() => {
+                    stopNarration();
+                    setAudioOpen(false);
+                  }}
+                  className="w-7 h-7"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </IconBtn>
+              </div>
+            </div>
+          </div>
+        )}
 
         {searchOpen && (
           <DocSearch
@@ -620,10 +914,11 @@ export default function Reader() {
         )}
       </div>
 
-      {/* ───────── content ───────── */}
+      {/* Split-pane body: reading column + docked desktop companion workbench */}
+      <div className="flex items-start w-full">
       <div
         className={cx(
-          "max-w-5xl mx-auto py-8 sm:py-12 lg:py-14",
+          "flex-1 min-w-0 max-w-4xl mx-auto py-8 sm:py-12 lg:py-14",
           isPaper ? "px-3 sm:px-6 lg:px-8" : "px-4 sm:px-6 lg:px-8",
         )}
       >
@@ -644,48 +939,37 @@ export default function Reader() {
         ) : (
           <article
             onMouseUp={onMouseUp}
-            /* Paper theme: the reading column becomes a cream leaf floating
-               over the dark room (the .paper surface + its long soft throw). */
             className={cx(
               isPaper &&
-                "paper rounded-xl px-6 sm:px-12 lg:px-16 py-10 sm:py-14",
+                "paper rounded-xl px-6 sm:px-12 lg:px-14 py-10 sm:py-14",
             )}
           >
-            <header className="mb-10 sm:mb-14 relative">
-              {/* ghost numeral behind the title */}
-              <span
-                aria-hidden
-                className="absolute -top-9 -left-3 font-display italic font-semibold leading-none select-none pointer-events-none hidden sm:block"
-                style={{
-                  fontSize: "7.5rem",
-                  color: "var(--r-fg)",
-                  opacity: 0.06,
-                }}
-              >
-                {chapterIndex + 1}
-              </span>
-              <div className="flex items-center gap-3 mb-3 relative">
+            <header
+              className="mb-10 sm:mb-12 mx-auto"
+              style={{ maxWidth: `${rs.width}ch` }}
+            >
+              <div className="flex items-center gap-2 mb-3">
                 <span
-                  className="text-[10px] sm:text-[11px] font-body font-medium uppercase tracking-[0.22em]"
+                  className="text-[11px] font-mono uppercase tracking-[0.14em]"
                   style={{ color: "var(--r-accent)" }}
                 >
                   Chapter {chapterIndex + 1}
                 </span>
                 <span
-                  className="text-[10px] sm:text-[11px] font-mono tracking-[0.08em] opacity-50"
+                  className="text-[11px] font-mono tracking-[0.06em] opacity-65 tabular-nums"
                   style={{ color: "var(--r-muted)" }}
                 >
                   of {chapters.length}
                 </span>
               </div>
               <h1
-                className="font-display font-semibold text-3xl sm:text-[2.6rem] leading-[1.12] tracking-[-0.005em] relative"
+                className="font-display font-medium text-3xl sm:text-[2.45rem] leading-[1.12] tracking-[-0.005em] text-balance"
                 style={{ color: "var(--r-fg)" }}
               >
                 {chapter?.title}
               </h1>
               <div
-                className="gold-rule mt-6 max-w-24"
+                className="gold-rule mt-6 max-w-20"
                 style={{ opacity: 0.7 }}
               />
             </header>
@@ -724,6 +1008,8 @@ export default function Reader() {
                     anns={anns}
                     markStyles={markStyles}
                     activeStart={sel && sel.gi === gi ? sel.start : null}
+                    isSpeaking={speakingIdx === gi}
+                    isFlashed={flashIdx === gi}
                     registerRef={registerChunk}
                     onFocus={onChunkFocus}
                   />
@@ -754,8 +1040,9 @@ export default function Reader() {
 
               <div className="flex items-center justify-center gap-3 shrink-0">
                 <button
+                  type="button"
                   onClick={() => setBmOpen(true)}
-                  className="group inline-flex flex-col items-center gap-1 text-[11px] font-body font-medium uppercase tracking-[0.14em] transition-colors px-4 py-1.5 rounded-full hover:bg-ink-750/40"
+                  className="group inline-flex flex-col items-center gap-1 text-[11px] font-mono uppercase tracking-[0.12em] transition-colors px-3.5 py-1.5 rounded-lg hover:bg-ink-800/40"
                   style={{ color: "var(--r-muted)" }}
                   aria-label="Bookmark this passage"
                 >
@@ -780,7 +1067,6 @@ export default function Reader() {
               </Button>
             </nav>
 
-            {/* Mobile-only floating settings shortcut */}
             <div className="sm:hidden mt-10 flex justify-center">
               <Button
                 variant="ghost"
@@ -795,11 +1081,33 @@ export default function Reader() {
         )}
       </div>
 
-      {/* annotation popover */}
+      {/* Desktop docked split-pane companion workbench */}
+      {isDesktop && (
+        <CompanionDrawer
+          docked
+          topOffsetClass={
+            rs.focusMode
+              ? "top-[3.375rem] h-[calc(100vh-3.375rem)]"
+              : "top-[6.875rem] h-[calc(100vh-6.875rem)]"
+          }
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          doc={fullDoc ?? { ...doc, contentJson: { chapters } }}
+          chapterIndex={chapterIndex}
+          tab={drawerTab}
+          setTab={setDrawerTab}
+          selection={sel?.text ?? null}
+          seed={lumaSeed}
+        />
+      )}
+      </div>
+
+      {/* annotation & inline AI popover */}
       {sel && !scenesMode && (
         <AnnotationPopover
           sel={sel}
           anchorEl={chunkRefs.current.get(sel.gi)}
+          onAskAi={askLumaInline}
           onSave={async (note, color) => {
             await addAnnotation({
               documentId: doc.id,
@@ -842,12 +1150,14 @@ export default function Reader() {
           {[
             ["alt + →", "Next chapter"],
             ["alt + ←", "Previous chapter"],
+            ["r", "Toggle read-aloud narration"],
             ["b", "Bookmark this passage"],
             ["f", "Toggle focus mode"],
             ["s", "Toggle Scene Atlas"],
             ["t", "Chapter index"],
             ["l", "Open companions (Luma · Ouro · Ankaa)"],
             ["/", "Search in document"],
+            ["⌘ / ctrl + k", "Global command palette"],
             ["?", "This panel"],
           ].map(([k, d]) => (
             <li key={k} className="flex items-center justify-between gap-4">
@@ -866,16 +1176,18 @@ export default function Reader() {
         onJumpChapter={gotoChapter}
         onJumpChunk={jumpToChunk}
       />
-      <CompanionDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        doc={fullDoc ?? { ...doc, contentJson: { chapters } }}
-        chapterIndex={chapterIndex}
-        tab={drawerTab}
-        setTab={setDrawerTab}
-        selection={sel?.text ?? null}
-        seed={lumaSeed}
-      />
+      {!isDesktop && (
+        <CompanionDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          doc={fullDoc ?? { ...doc, contentJson: { chapters } }}
+          chapterIndex={chapterIndex}
+          tab={drawerTab}
+          setTab={setDrawerTab}
+          selection={sel?.text ?? null}
+          seed={lumaSeed}
+        />
+      )}
       <ReaderSettingsSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -901,6 +1213,8 @@ const ChunkP = memo(function ChunkP({
   anns,
   markStyles,
   activeStart,
+  isSpeaking,
+  isFlashed,
   dropcap,
   registerRef,
   onFocus,
@@ -911,6 +1225,8 @@ const ChunkP = memo(function ChunkP({
   anns: AnnotationRow[];
   markStyles: Record<AnnotationColor, string>;
   activeStart: number | null;
+  isSpeaking?: boolean;
+  isFlashed?: boolean;
   dropcap?: boolean;
   registerRef: (gi: number, el: HTMLElement | null) => void;
   onFocus: (gi: number) => void;
@@ -918,11 +1234,26 @@ const ChunkP = memo(function ChunkP({
   return (
     <p
       data-gi={gi}
+      data-speaking={isSpeaking ? "true" : undefined}
       ref={(el) => registerRef(gi, el)}
       onMouseEnter={() => onFocus(gi)}
       onClick={() => onFocus(gi)}
-      className={cx("mb-[1.35em] cursor-text", dropcap && "dropcap")}
-      style={{ opacity: dim }}
+      className={cx(
+        "mb-[1.35em] cursor-text rounded-lg transition-colors duration-300",
+        dropcap && "dropcap",
+        (isSpeaking || isFlashed) && "-mx-3 px-3 py-1.5",
+      )}
+      style={{
+        opacity: dim,
+        background: isSpeaking
+          ? "color-mix(in srgb, var(--r-accent) 14%, transparent)"
+          : isFlashed
+            ? "color-mix(in srgb, var(--r-accent) 18%, transparent)"
+            : undefined,
+        boxShadow: isSpeaking
+          ? "inset 0 0 0 1px color-mix(in srgb, var(--r-accent) 34%, transparent)"
+          : undefined,
+      }}
     >
       {anns.length
         ? renderAnnotated(text, anns, activeStart, markStyles)
@@ -1049,8 +1380,7 @@ function DocSearch({
 
   return (
     <div
-      className="border-t panel-glass"
-      style={{ borderColor: "rgb(46 39 30 / 0.75)" }}
+      className="border-t border-ink-700 bg-ink-850"
       role="dialog"
       aria-label="Search in document"
     >
@@ -1115,26 +1445,41 @@ function DocSearch({
 
 /* ---------------- annotation popover ---------------- */
 
+const TRANSLATE_LANGUAGES = [
+  "Spanish",
+  "French",
+  "German",
+  "Japanese",
+  "Hindi",
+  "Arabic",
+  "Mandarin",
+  "English",
+] as const;
+
 function AnnotationPopover({
   sel,
   anchorEl,
+  onAskAi,
   onSave,
   onClose,
 }: {
   sel: { gi: number; start: number; end: number; text: string };
   anchorEl: HTMLElement | undefined;
+  onAskAi: (prompt: string) => void;
   onSave: (note: string, color: AnnotationColor) => Promise<void>;
   onClose: () => void;
 }) {
   const [note, setNote] = useState("");
   const [color, setColor] = useState<AnnotationColor>("gold");
   const [saving, setSaving] = useState(false);
+  const [targetLang, setTargetLang] = useState<string>("Spanish");
+  const [showTranslate, setShowTranslate] = useState(false);
   const rect = anchorEl?.getBoundingClientRect();
   // Clamp on both edges: short viewports must never push the popover
   // off-screen above the fold.
   const top = rect
-    ? Math.max(16, Math.min(rect.top + 40, window.innerHeight - 280))
-    : 120;
+    ? Math.max(16, Math.min(rect.top + 36, window.innerHeight - 360))
+    : 110;
   // The reader's global shortcut handler yields while a role=dialog is
   // open, so the popover dismisses itself — Escape works like every other
   // dialog in the room.
@@ -1146,17 +1491,106 @@ function AnnotationPopover({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const quote = sel.text.length > 340 ? `${sel.text.slice(0, 340)}…` : sel.text;
+
   return (
     <div
-      className="fixed z-60 w-[min(92vw,360px)] panel p-4 sm:p-5 shadow-lift rounded-xl animate-[rise_0.3s_cubic-bezier(0.22,1,0.36,1)_both]"
+      className="fixed z-60 w-[min(92vw,396px)] panel p-4 sm:p-5 shadow-lift rounded-xl animate-[rise_0.3s_cubic-bezier(0.22,1,0.36,1)_both]"
       /* Centred in pixels, not with translateX(-50%): the rise animation's
          fill-mode transform would override a centering transform. */
-      style={{ left: "calc(50% - min(46vw, 180px))", top }}
+      style={{ left: "calc(50% - min(46vw, 198px))", top }}
       role="dialog"
-      aria-label="New annotation"
+      aria-label="Passage actions and annotation"
     >
-      <p className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-500 mb-2.5">
-        Annotate passage
+      {/* Inline Reader AI toolbar */}
+      <div className="mb-3 pb-3 border-b border-ink-700/80">
+        <p className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-500 mb-2">
+          Ask Luma about selection
+        </p>
+        <div className="grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              onAskAi(
+                `Explain this passage clearly in context of the chapter, noting any subtle implication:\n\n“${quote}”`,
+              )
+            }
+            className="flex items-center justify-center gap-1 h-8 px-2 rounded-lg border border-ink-700 bg-ink-875 text-xs text-mist-200 hover:border-gold-500/60 hover:text-gold-400 transition-colors"
+          >
+            <Sparkle className="w-3.5 h-3.5 text-gold-500 shrink-0" />
+            <span>Explain</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTranslate((v) => !v)}
+            aria-expanded={showTranslate}
+            className={cx(
+              "flex items-center justify-center gap-1 h-8 px-2 rounded-lg border text-xs transition-colors",
+              showTranslate
+                ? "border-gold-500/70 bg-gold-500/12 text-gold-400"
+                : "border-ink-700 bg-ink-875 text-mist-200 hover:border-gold-500/60 hover:text-gold-400",
+            )}
+          >
+            <Translate className="w-3.5 h-3.5 text-ouro-500 shrink-0" />
+            <span>Translate</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAskAi(
+                `Offer a concise literary and rhetorical critique of this passage (style, argument, subtext):\n\n“${quote}”`,
+              )
+            }
+            className="flex items-center justify-center gap-1 h-8 px-2 rounded-lg border border-ink-700 bg-ink-875 text-xs text-mist-200 hover:border-gold-500/60 hover:text-gold-400 transition-colors"
+          >
+            <Scales className="w-3.5 h-3.5 text-ankaa-500 shrink-0" />
+            <span>Critique</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onAskAi(
+                `Rewrite and simplify this passage into crisp, plain modern English while preserving its exact meaning:\n\n“${quote}”`,
+              )
+            }
+            className="flex items-center justify-center gap-1 h-8 px-2 rounded-lg border border-ink-700 bg-ink-875 text-xs text-mist-200 hover:border-gold-500/60 hover:text-gold-400 transition-colors"
+          >
+            <TextAa className="w-3.5 h-3.5 text-mist-400 shrink-0" />
+            <span>Simplify</span>
+          </button>
+        </div>
+
+        {showTranslate && (
+          <div className="mt-2 flex items-center gap-2">
+            <select
+              aria-label="Target translation language"
+              value={targetLang}
+              onChange={(e) => setTargetLang(e.target.value)}
+              className="flex-1 h-8 rounded-lg border border-ink-700 bg-ink-850 px-2.5 text-xs text-mist-100"
+            >
+              {TRANSLATE_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  Translate to {lang}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              variant="gold"
+              onClick={() =>
+                onAskAi(
+                  `Translate this passage naturally into ${targetLang}, preserving tone and literary nuance, then add one short note on any idiom:\n\n“${quote}”`,
+                )
+              }
+            >
+              Go
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <p className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-500 mb-2">
+        Highlight &amp; note
       </p>
       {/* The passage about to be marked, shown as the marginalia yellow it
           will become. */}
@@ -1168,7 +1602,6 @@ function AnnotationPopover({
         placeholder="Your note (optional)…"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        autoFocus
       />
       <div className="flex items-center gap-2 mt-3.5">
         <div
@@ -1250,7 +1683,7 @@ function BookmarkDialog({
         </span>
       }
     >
-      <p className="text-xs text-mist-300 italic font-literata line-clamp-3 border-l-2 border-gold-700 pl-3 mb-5 leading-relaxed">
+      <p className="text-xs text-mist-300 italic font-literata line-clamp-3 rounded-lg border border-ink-700 bg-ink-875 px-3.5 py-2.5 mb-5 leading-relaxed">
         “{truncate(chunkText, 180)}”
       </p>
       <div className="space-y-4">

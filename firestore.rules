@@ -1,0 +1,448 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // Lemniscate v2.0 Firestore Security Rules
+    // Strictly owner-isolated cloud library, chapters, marks, stories & prefs.
+    // =========================================================================
+
+    // Default deny-all fallback for every unspecified path and operation.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Helpers
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id != '.'
+        && id != '..'
+        && !id.matches('.*[/\\\\].*');
+    }
+
+    function isStringWithin(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(val) {
+      return val is string
+        && val.size() >= 3
+        && val.size() <= 254
+        && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidSourceType(val) {
+      return val in ['pdf', 'epub', 'docx', 'pptx', 'markdown', 'txt', 'html'];
+    }
+
+    function isValidBookStatus(val) {
+      return val in ['processing', 'ready', 'error'];
+    }
+
+    function isValidStoryMode(val) {
+      return val in ['continue', 'alternate', 'chapter', 'lore', 'children', 'whatif'];
+    }
+
+    function isValidStoryStatus(val) {
+      return val in ['queued', 'running', 'done', 'failed'];
+    }
+
+    function isValidMarkKind(val) {
+      return val in ['bookmark', 'annotation'];
+    }
+
+    function isValidAnnotationColor(val) {
+      return val in ['gold', 'ouro', 'ankaa', 'ok'];
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validators
+    // -------------------------------------------------------------------------
+
+    function isValidUserProfileCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidEmail(data.email)
+        && isStringWithin(data.displayName, 0, 120)
+        && isOptionalString(data, 'photoURL', 1024)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserProfileUpdate(data, existing, userId) {
+      return data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.diff(existing).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == existing.uid
+        && data.createdAt == existing.createdAt
+        && isValidEmail(data.email)
+        && isStringWithin(data.displayName, 0, 120)
+        && isOptionalString(data, 'photoURL', 1024)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudBookPayload(data, userId, bookId) {
+      return data.id == bookId
+        && data.ownerId == userId
+        && isStringWithin(data.title, 1, 400)
+        && isStringWithin(data.author, 0, 240)
+        && isValidSourceType(data.sourceType)
+        && isOptionalString(data, 'mimeType', 160)
+        && (!( 'byteSize' in data ) || isNonNegInt(data.byteSize, 500000000))
+        && isValidBookStatus(data.status)
+        && isOptionalString(data, 'language', 24)
+        && isOptionalString(data, 'coverGradient', 320)
+        && isOptionalString(data, 'coverPreset', 64)
+        && isOptionalString(data, 'summary', 20000)
+        && isNonNegInt(data.chapterCount, 5000)
+        && isNonNegInt(data.wordCount, 50000000)
+        && isNonNegInt(data.charCount, 300000000)
+        && data.readingProgress is number
+        && data.readingProgress >= 0
+        && data.readingProgress <= 100
+        && isNonNegInt(data.lastChunkIndex, 1000000)
+        && data.favorite is bool
+        && isOptionalString(data, 'collection', 120)
+        && (!( 'tags' in data ) || (data.tags is list && data.tags.size() <= 32))
+        && isNonNegInt(data.clientCreatedAt, 9999999999999)
+        && isNonNegInt(data.clientUpdatedAt, 9999999999999)
+        && (!( 'lastReadAt' in data ) || data.lastReadAt == null || isNonNegInt(data.lastReadAt, 9999999999999));
+    }
+
+    function isValidCloudBookCreate(data, userId, bookId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'author', 'sourceType', 'status',
+          'chapterCount', 'wordCount', 'charCount', 'readingProgress',
+          'lastChunkIndex', 'favorite', 'clientCreatedAt', 'clientUpdatedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'author', 'sourceType', 'mimeType',
+          'byteSize', 'status', 'language', 'coverGradient', 'coverPreset',
+          'summary', 'chapterCount', 'wordCount', 'charCount',
+          'readingProgress', 'lastChunkIndex', 'favorite', 'collection',
+          'tags', 'clientCreatedAt', 'clientUpdatedAt', 'lastReadAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidCloudBookPayload(data, userId, bookId)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudBookUpdate(data, existing, userId, bookId) {
+      return data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'author', 'sourceType', 'mimeType',
+          'byteSize', 'status', 'language', 'coverGradient', 'coverPreset',
+          'summary', 'chapterCount', 'wordCount', 'charCount',
+          'readingProgress', 'lastChunkIndex', 'favorite', 'collection',
+          'tags', 'clientCreatedAt', 'clientUpdatedAt', 'lastReadAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'title', 'author', 'status', 'language', 'coverGradient',
+          'coverPreset', 'summary', 'chapterCount', 'wordCount', 'charCount',
+          'readingProgress', 'lastChunkIndex', 'favorite', 'collection',
+          'tags', 'clientUpdatedAt', 'lastReadAt', 'updatedAt'
+        ])
+        && data.ownerId == existing.ownerId
+        && data.id == existing.id
+        && data.createdAt == existing.createdAt
+        && data.clientCreatedAt == existing.clientCreatedAt
+        && isValidCloudBookPayload(data, userId, bookId)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudChapterCreate(data, userId, bookId) {
+      return data.keys().hasAll([
+          'bookId', 'ownerId', 'chapterIndex', 'chapterId', 'title',
+          'startChunk', 'chunksJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookId', 'ownerId', 'chapterIndex', 'chapterId', 'title',
+          'startChunk', 'chunksJson', 'createdAt', 'updatedAt'
+        ])
+        && data.bookId == bookId
+        && data.ownerId == userId
+        && isNonNegInt(data.chapterIndex, 5000)
+        && isStringWithin(data.chapterId, 1, 128)
+        && isStringWithin(data.title, 0, 300)
+        && isNonNegInt(data.startChunk, 1000000)
+        && isStringWithin(data.chunksJson, 2, 600000)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudChapterUpdate(data, existing, userId, bookId) {
+      return data.keys().hasOnly([
+          'bookId', 'ownerId', 'chapterIndex', 'chapterId', 'title',
+          'startChunk', 'chunksJson', 'createdAt', 'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'chapterIndex', 'chapterId', 'title', 'startChunk', 'chunksJson', 'updatedAt'
+        ])
+        && data.bookId == bookId
+        && data.bookId == existing.bookId
+        && data.ownerId == userId
+        && data.ownerId == existing.ownerId
+        && data.createdAt == existing.createdAt
+        && isNonNegInt(data.chapterIndex, 5000)
+        && isStringWithin(data.chapterId, 1, 128)
+        && isStringWithin(data.title, 0, 300)
+        && isNonNegInt(data.startChunk, 1000000)
+        && isStringWithin(data.chunksJson, 2, 600000)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudMarkPayload(data, userId, markId) {
+      return data.id == markId
+        && data.ownerId == userId
+        && isValidId(data.bookId)
+        && isValidMarkKind(data.kind)
+        && isNonNegInt(data.chunkIndex, 1000000)
+        && (!( 'startOffset' in data ) || isNonNegInt(data.startOffset, 1000000))
+        && (!( 'endOffset' in data ) || isNonNegInt(data.endOffset, 1000000))
+        && isOptionalString(data, 'label', 300)
+        && isOptionalString(data, 'text', 12000)
+        && isOptionalString(data, 'note', 12000)
+        && (!( 'color' in data ) || isValidAnnotationColor(data.color))
+        && isNonNegInt(data.clientCreatedAt, 9999999999999);
+    }
+
+    function isValidCloudMarkCreate(data, userId, markId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'bookId', 'kind', 'chunkIndex',
+          'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'bookId', 'kind', 'chunkIndex',
+          'startOffset', 'endOffset', 'label', 'text', 'note',
+          'color', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidCloudMarkPayload(data, userId, markId)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudMarkUpdate(data, existing, userId, markId) {
+      return data.keys().hasOnly([
+          'id', 'ownerId', 'bookId', 'kind', 'chunkIndex',
+          'startOffset', 'endOffset', 'label', 'text', 'note',
+          'color', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'chunkIndex', 'startOffset', 'endOffset', 'label', 'text',
+          'note', 'color', 'updatedAt'
+        ])
+        && data.id == existing.id
+        && data.ownerId == existing.ownerId
+        && data.bookId == existing.bookId
+        && data.kind == existing.kind
+        && data.createdAt == existing.createdAt
+        && data.clientCreatedAt == existing.clientCreatedAt
+        && isValidCloudMarkPayload(data, userId, markId)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudStoryCreate(data, userId, storyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'mode', 'body', 'status',
+          'progress', 'step', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sourceDocumentId', 'title', 'mode', 'body',
+          'status', 'progress', 'step', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == storyId
+        && data.ownerId == userId
+        && isOptionalString(data, 'sourceDocumentId', 128)
+        && isStringWithin(data.title, 1, 300)
+        && isValidStoryMode(data.mode)
+        && isStringWithin(data.body, 0, 400000)
+        && isValidStoryStatus(data.status)
+        && isNonNegInt(data.progress, 100)
+        && isStringWithin(data.step, 0, 200)
+        && isNonNegInt(data.clientCreatedAt, 9999999999999)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudStoryUpdate(data, existing, userId, storyId) {
+      return data.keys().hasOnly([
+          'id', 'ownerId', 'sourceDocumentId', 'title', 'mode', 'body',
+          'status', 'progress', 'step', 'clientCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'title', 'mode', 'body', 'status', 'progress', 'step', 'updatedAt'
+        ])
+        && data.id == storyId
+        && data.id == existing.id
+        && data.ownerId == userId
+        && data.ownerId == existing.ownerId
+        && data.createdAt == existing.createdAt
+        && data.clientCreatedAt == existing.clientCreatedAt
+        && isStringWithin(data.title, 1, 300)
+        && isValidStoryMode(data.mode)
+        && isStringWithin(data.body, 0, 400000)
+        && isValidStoryStatus(data.status)
+        && isNonNegInt(data.progress, 100)
+        && isStringWithin(data.step, 0, 200)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudPrefsCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'dailyMinutes', 'weeklyBooks', 'collections',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dailyMinutes', 'weeklyBooks', 'collections',
+          'readingLogJson', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isNonNegInt(data.dailyMinutes, 1440)
+        && isNonNegInt(data.weeklyBooks, 100)
+        && data.collections is list
+        && data.collections.size() <= 64
+        && isOptionalString(data, 'readingLogJson', 60000)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudPrefsUpdate(data, existing, userId) {
+      return data.keys().hasOnly([
+          'ownerId', 'dailyMinutes', 'weeklyBooks', 'collections',
+          'readingLogJson', 'createdAt', 'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'dailyMinutes', 'weeklyBooks', 'collections', 'readingLogJson', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == existing.ownerId
+        && data.createdAt == existing.createdAt
+        && isNonNegInt(data.dailyMinutes, 1440)
+        && isNonNegInt(data.weeklyBooks, 100)
+        && data.collections is list
+        && data.collections.size() <= 64
+        && isOptionalString(data, 'readingLogJson', 60000)
+        && data.updatedAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks (Owner-Isolated)
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfileCreate(request.resource.data, userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfileUpdate(request.resource.data, resource.data, userId);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /books/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidCloudBookCreate(request.resource.data, userId, bookId);
+        allow update: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidCloudBookUpdate(request.resource.data, resource.data, userId, bookId);
+        allow delete: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+
+        match /chapters/{chapterId} {
+          allow get: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId);
+          allow list: if isValidId(userId)
+            && isValidId(bookId)
+            && isOwner(userId);
+          allow create: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && isValidCloudChapterCreate(request.resource.data, userId, bookId);
+          allow update: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && isValidCloudChapterUpdate(request.resource.data, resource.data, userId, bookId);
+          allow delete: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId);
+        }
+      }
+
+      match /marks/{markId} {
+        allow get: if isValidId(userId) && isValidId(markId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(markId)
+          && isOwner(userId)
+          && isValidCloudMarkCreate(request.resource.data, userId, markId);
+        allow update: if isValidId(userId)
+          && isValidId(markId)
+          && isOwner(userId)
+          && isValidCloudMarkUpdate(request.resource.data, resource.data, userId, markId);
+        allow delete: if isValidId(userId) && isValidId(markId) && isOwner(userId);
+      }
+
+      match /stories/{storyId} {
+        allow get: if isValidId(userId) && isValidId(storyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(storyId)
+          && isOwner(userId)
+          && isValidCloudStoryCreate(request.resource.data, userId, storyId);
+        allow update: if isValidId(userId)
+          && isValidId(storyId)
+          && isOwner(userId)
+          && isValidCloudStoryUpdate(request.resource.data, resource.data, userId, storyId);
+        allow delete: if isValidId(userId) && isValidId(storyId) && isOwner(userId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && isValidCloudPrefsCreate(request.resource.data, userId);
+        allow update: if isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && isValidCloudPrefsUpdate(request.resource.data, resource.data, userId);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+    }
+  }
+}

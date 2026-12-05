@@ -46,6 +46,8 @@ export interface ProviderInfo {
   /** curated fallback shown before a live catalog loads */
   knownFreeModels: string[];
   defaultModel: string;
+  /** optional companion-specific defaults (Luma = fast, Ouro = study, Ankaa = creative) */
+  defaultModelsByBot?: Partial<Record<"luma" | "ouro" | "ankaa", string>>;
   /** where the user creates an account + key */
   keyUrl: string;
 }
@@ -63,14 +65,11 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     keyHint: "sk-or-v1…",
     keyPrefix: "sk-or-v1",
     freeNote:
-      "Aggregates free (:free) models from many labs — currently the Nemotron, Gemma and Inkling families.",
+      "Aggregates free (:free) models from many labs — Nemotron 3.5, Gemma 4, and Inkling families.",
     extraHeaders: {
       "HTTP-Referer": "https://lemniscate.local",
       "X-Title": "Lemniscate",
     },
-    /* Verified against GET /api/v1/models on 2026-10-14: every id below is
-     * live in the catalog today. Code-only and moderation-only variants
-     * (north-mini-code, laguna, content-safety) are deliberately left out. */
     knownFreeModels: [
       "nvidia/nemotron-3.5-lightning:free",
       "nvidia/nemotron-3-super-120b-a12b:free",
@@ -84,6 +83,11 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       "liquid/lfm-2.5-2.6b:free",
     ],
     defaultModel: "nvidia/nemotron-3.5-lightning:free",
+    defaultModelsByBot: {
+      luma: "nvidia/nemotron-3.5-lightning:free",
+      ouro: "google/gemma-4-31b-it:free",
+      ankaa: "nvidia/nemotron-3-ultra-550b-a55b:free",
+    },
     keyUrl: "https://openrouter.ai/keys",
   },
   gemini: {
@@ -92,19 +96,19 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     keyHint: "AIza…",
     keyPrefix: "AIza",
-    freeNote: "Free tier from Google AI Studio.",
-    /* Current flash ladder per ai.google.dev (2026-10): 3.8 is the newest
-     * chat flash; 3.5/3.1 remain served. Older 2.x kept out — defaults must
-     * never point at a retired id. */
+    freeNote: "Google AI Studio — Gemini 4 Hydrogen, Neon, Carbon & 3.1 Flash Lite.",
     knownFreeModels: [
-      "gemini-3.8-flash",
-      "gemini-3.7-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
+      "gemini-4-hydrogen",
       "gemini-3.1-flash-lite",
+      "gemini-4-neon",
+      "gemini-4-carbon",
     ],
-    defaultModel: "gemini-3.8-flash",
+    defaultModel: "gemini-4-hydrogen",
+    defaultModelsByBot: {
+      luma: "gemini-4-hydrogen",
+      ouro: "gemini-4-neon",
+      ankaa: "gemini-4-carbon",
+    },
     keyUrl: "https://aistudio.google.com/apikey",
   },
   xai: {
@@ -113,11 +117,14 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     baseUrl: "https://api.x.ai/v1",
     keyHint: "xai-…",
     keyPrefix: "xai-",
-    freeNote: "Grok models direct from xAI; promotional credits on new accounts.",
-    /* docs.x.ai (2026-10): Grok 4.7 is the current generation; 4.20 the
-     * previous GA line. grok-3-mini and grok-4-fast are retired. */
+    freeNote: "Grok 4.7 and 4.20 direct from xAI; promotional credits on new accounts.",
     knownFreeModels: ["grok-4.7", "grok-4.20", "grok-4.20-non-reasoning"],
     defaultModel: "grok-4.7",
+    defaultModelsByBot: {
+      luma: "grok-4.20-non-reasoning",
+      ouro: "grok-4.7",
+      ankaa: "grok-4.7",
+    },
     keyUrl: "https://console.x.ai",
   },
   groq: {
@@ -126,19 +133,20 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     baseUrl: "https://api.groq.com/openai/v1",
     keyHint: "gsk_…",
     keyPrefix: "gsk_",
-    freeNote: "Generous free tier, ultra-fast inference.",
-    /* Groq's docs are bot-gated (403 on every route), so this list is the
-     * last verified set — all ids Groq has served for a long stretch and
-     * still documents in API examples. Runtime /models remains the source
-     * of truth whenever a key is present. */
+    freeNote: "Generous free tier with ultra-low-latency LPU inference.",
     knownFreeModels: [
       "llama-3.3-70b-versatile",
-      "llama-3.1-8b-instant",
       "openai/gpt-oss-120b",
       "qwen/qwen3-32b",
       "deepseek-r1-distill-llama-70b",
+      "llama-3.1-8b-instant",
     ],
     defaultModel: "llama-3.3-70b-versatile",
+    defaultModelsByBot: {
+      luma: "llama-3.1-8b-instant",
+      ouro: "openai/gpt-oss-120b",
+      ankaa: "llama-3.3-70b-versatile",
+    },
     keyUrl: "https://console.groq.com/keys",
   },
   mistral: {
@@ -146,17 +154,20 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     label: "Mistral",
     baseUrl: "https://api.mistral.ai/v1",
     keyHint: "…",
-    freeNote: "Free experiment tier.",
-    /* docs.mistral.ai (2026-10): small 3.2 (via the -latest alias),
-     * medium 3.1, magistral-medium 1.2, devstral 2 are the current line. */
+    freeNote: "Free experiment tier — Mistral Small, Medium 3.1, and Magistral.",
     knownFreeModels: [
       "mistral-small-latest",
-      "open-mistral-nemo",
       "mistral-medium-3-1-25-08",
       "magistral-medium-1-2-25-09",
+      "open-mistral-nemo",
       "devstral-2-25-12",
     ],
     defaultModel: "mistral-small-latest",
+    defaultModelsByBot: {
+      luma: "mistral-small-latest",
+      ouro: "mistral-medium-3-1-25-08",
+      ankaa: "magistral-medium-1-2-25-09",
+    },
     keyUrl: "https://console.mistral.ai/api-keys",
   },
   cerebras: {
@@ -165,11 +176,14 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     baseUrl: "https://api.cerebras.ai/v1",
     keyHint: "csk-…",
     keyPrefix: "csk-",
-    freeNote: "Free daily quota, wafer-scale speed.",
-    /* inference-docs.cerebras.ai (2026-10): qwen-3.8-27b is the current
-     * flagship; the llama/gpt-oss line remains served. qwen-3-32b retired. */
-    knownFreeModels: ["qwen-3.8-27b", "llama-3.3-70b", "llama3.1-8b", "gpt-oss-120b"],
+    freeNote: "Free daily quota with wafer-scale token throughput.",
+    knownFreeModels: ["qwen-3.8-27b", "gpt-oss-120b", "llama-3.3-70b", "llama3.1-8b"],
     defaultModel: "qwen-3.8-27b",
+    defaultModelsByBot: {
+      luma: "qwen-3.8-27b",
+      ouro: "gpt-oss-120b",
+      ankaa: "gpt-oss-120b",
+    },
     keyUrl: "https://cloud.cerebras.ai",
   },
 };
@@ -631,13 +645,16 @@ export async function streamChat(
 ): Promise<{ text: string; tokens: number | null }> {
   const info = PROVIDERS[provider];
   const t = { ...DEFAULT_STREAM_TIMEOUTS, ...timeouts };
+  const isGemini4 = /^gemini-4-/i.test(model);
   const body: Record<string, unknown> = {
     model,
     messages,
     stream: true,
-    temperature: opts.temperature ?? 0.6,
   };
-  if (opts.topP !== undefined) body.top_p = opts.topP;
+  if (!isGemini4) {
+    body.temperature = opts.temperature ?? 0.6;
+    if (opts.topP !== undefined) body.top_p = opts.topP;
+  }
   if (opts.maxTokens) body.max_tokens = opts.maxTokens;
 
   /* ── deadline guard ──────────────────────────────────────────

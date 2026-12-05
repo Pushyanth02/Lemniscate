@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private reader account profile keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID matching the document path."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the reading room."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudBook": {
+      "title": "CloudBook",
+      "description": "Cloud-synced book metadata and reading progress owned by a single reader.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "byteSize": { "type": "integer" },
+        "status": { "type": "string" },
+        "language": { "type": "string" },
+        "coverGradient": { "type": "string" },
+        "coverPreset": { "type": "string" },
+        "summary": { "type": "string" },
+        "chapterCount": { "type": "integer" },
+        "wordCount": { "type": "integer" },
+        "charCount": { "type": "integer" },
+        "readingProgress": { "type": "number" },
+        "lastChunkIndex": { "type": "integer" },
+        "favorite": { "type": "boolean" },
+        "collection": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "clientCreatedAt": { "type": "integer" },
+        "clientUpdatedAt": { "type": "integer" },
+        "lastReadAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "author",
+        "sourceType",
+        "status",
+        "chapterCount",
+        "wordCount",
+        "charCount",
+        "readingProgress",
+        "lastChunkIndex",
+        "favorite",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudChapter": {
+      "title": "CloudChapter",
+      "description": "Individual chapter text stored in a bounded subcollection document beneath its CloudBook.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "chapterIndex": { "type": "integer" },
+        "chapterId": { "type": "string" },
+        "title": { "type": "string" },
+        "startChunk": { "type": "integer" },
+        "chunksJson": {
+          "type": "string",
+          "description": "Bounded JSON-encoded chapter paragraphs kept under 600KB per document."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookId",
+        "ownerId",
+        "chapterIndex",
+        "chapterId",
+        "title",
+        "startChunk",
+        "chunksJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudMark": {
+      "title": "CloudMark",
+      "description": "Owner-scoped bookmark or highlight annotation attached to a book.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["bookmark", "annotation"] },
+        "chunkIndex": { "type": "integer" },
+        "startOffset": { "type": "integer" },
+        "endOffset": { "type": "integer" },
+        "label": { "type": "string" },
+        "text": { "type": "string" },
+        "note": { "type": "string" },
+        "color": { "type": "string" },
+        "clientCreatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "bookId",
+        "kind",
+        "chunkIndex",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStory": {
+      "title": "CloudStory",
+      "description": "Writing desk draft created with Ankaa.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "sourceDocumentId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "type": "string" },
+        "progress": { "type": "integer" },
+        "step": { "type": "string" },
+        "clientCreatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "mode",
+        "body",
+        "status",
+        "progress",
+        "step",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudPrefs": {
+      "title": "CloudPrefs",
+      "description": "Synced reading goals, custom collections, and non-secret workspace preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "dailyMinutes": { "type": "integer" },
+        "weeklyBooks": { "type": "integer" },
+        "collections": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "readingLogJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "dailyMinutes",
+        "weeklyBooks",
+        "collections",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile keyed by Firebase UID; strictly owner-only."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": "CloudBook",
+      "description": "User-owned cloud books metadata and reading progress."
+    },
+    "/users/{userId}/books/{bookId}/chapters/{chapterId}": {
+      "schema": "CloudChapter",
+      "description": "Bounded chapter chunks for each cloud-synced book."
+    },
+    "/users/{userId}/marks/{markId}": {
+      "schema": "CloudMark",
+      "description": "User-owned bookmarks and passage annotations."
+    },
+    "/users/{userId}/stories/{storyId}": {
+      "schema": "CloudStory",
+      "description": "User-owned Ankaa writing desk drafts."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": "CloudPrefs",
+      "description": "User-owned reading goals, collections, and reading log mirror."
+    }
+  }
+}

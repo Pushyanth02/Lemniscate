@@ -184,7 +184,7 @@ export function ChapterIndexSheet({
                       <Trash className="w-3.5 h-3.5" />
                     </IconBtn>
                   </div>
-                  <p className="text-xs text-mist-300 italic font-literata line-clamp-2 leading-relaxed border-l-2 border-gold-700/60 pl-3">
+                  <p className="text-xs text-mist-300 italic font-literata line-clamp-2 leading-relaxed rounded-md border border-ink-700 bg-ink-850 px-3 py-2">
                     “{chunkText(b.chunkIndex)}”
                   </p>
                   {b.note && (

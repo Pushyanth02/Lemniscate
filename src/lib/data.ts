@@ -56,6 +56,7 @@ import {
   settleWrites,
   suspendWrites,
   clearAppStorageKeys,
+  removeDocChatStorage,
   createAndSwitchProfile,
   STORES,
   type StoreName,
@@ -65,6 +66,18 @@ import { coverGradient, uid } from "./utils";
 import { toChapters } from "./engine";
 import type { Fileish } from "./ingest-types";
 import { cancelAllJobs } from "./jobs";
+import {
+  queueCloudAnnotationDelete,
+  queueCloudAnnotationUpsert,
+  queueCloudBookDelete,
+  queueCloudBookPatch,
+  queueCloudBookUpsert,
+  queueCloudBookmarkDelete,
+  queueCloudBookmarkUpsert,
+  queueCloudStoryDelete,
+  queueCloudStoryUpsert,
+  registerCloudBump,
+} from "./cloud-sync";
 
 let version = 0;
 const bus = new EventTarget();
@@ -113,6 +126,8 @@ export function bump(...stores: StoreName[]): void {
   }
   bus.dispatchEvent(new Event("change"));
 }
+
+registerCloudBump(() => bump());
 
 const subscribe = (fn: () => void) => {
   bus.addEventListener("change", fn);
@@ -548,6 +563,7 @@ export async function importParsed(
     userId: row.userId,
     chapters: parsed.chapters,
   });
+  queueCloudBookUpsert(row, parsed.chapters);
   await logActivity(
     "upload",
     `Imported “${row.title}” (${row.sourceType.toUpperCase()}, ${row.chapterCount} chapters)`,
@@ -577,12 +593,14 @@ export async function patchDocument(
   const keys = Object.keys(patch);
   const metaOnly =
     keys.length > 0 && keys.every((k) => PROGRESS_STATE_FIELDS.has(k));
-  await idbPut("documents", {
+  const nextRow: DocumentRow = {
     ...row,
     ...patch,
     id,
     ...(metaOnly ? {} : { updatedAt: Date.now() }),
-  });
+  };
+  await idbPut("documents", nextRow);
+  queueCloudBookPatch(id, nextRow, patch);
   bump("documents");
 }
 
@@ -612,11 +630,17 @@ export async function updateProgress(
   // debounced save doesn't invalidate artifact caches that version on it.
   // Since the v5 split this clones only the small metadata row — the
   // chapters are never touched.
-  await idbPut("documents", {
+  const nextRow: DocumentRow = {
     ...row,
     lastChunkIndex: chunkIndex,
     readingProgress: Math.round(progress * 10) / 10,
     lastReadAt: Date.now(),
+  };
+  await idbPut("documents", nextRow);
+  queueCloudBookPatch(id, nextRow, {
+    lastChunkIndex: nextRow.lastChunkIndex,
+    readingProgress: nextRow.readingProgress,
+    lastReadAt: nextRow.lastReadAt,
   });
   // Throttle read events: at most one per document per 10 minutes. Kept in
   // memory instead of scanning the whole activity table on every debounced
@@ -652,14 +676,16 @@ export async function deleteDocument(id: string): Promise<void> {
   await idbDeleteByIndexInternal("sceneNotes", "by_doc", id);
   await idbDeleteByIndexInternal("jobs", "by_doc", id);
   // Purge cached AI artifacts (study sets, analyses, scenes, Ouro outputs)
-  // keyed by this document so they don't linger until TTL expiry.
+  // and persisted Luma chat transcripts keyed by this document so nothing lingers.
   await cachePurgeDoc(id);
+  removeDocChatStorage(id);
   if (row)
     await logActivity(
       "delete",
       `Deleted “${row.title}” from the library`,
       null,
     );
+  queueCloudBookDelete(id);
   bump();
 }
 
@@ -682,6 +708,7 @@ export async function addBookmark(
     createdAt: Date.now(),
   };
   await idbPut("bookmarks", row);
+  queueCloudBookmarkUpsert(row);
   bump("bookmarks"); // live: the reader's bookmarks query must see the new row
   await logActivity(
     "bookmark",
@@ -694,6 +721,7 @@ export async function removeBookmark(id: string): Promise<void> {
   const row = await idbGet<BookmarkRow>("bookmarks", id);
   if (row && row.userId !== me()) return; // ownership invariant
   await idbDelete("bookmarks", id);
+  queueCloudBookmarkDelete(id);
   bump("bookmarks");
 }
 
@@ -710,6 +738,7 @@ export async function addAnnotation(
     createdAt: Date.now(),
   };
   await idbPut("annotations", row);
+  queueCloudAnnotationUpsert(row);
   bump("annotations"); // live: the reader's annotations query must see the new row
   await logActivity(
     "annotation",
@@ -722,6 +751,7 @@ export async function removeAnnotation(id: string): Promise<void> {
   const row = await idbGet<AnnotationRow>("annotations", id);
   if (row && row.userId !== me()) return; // ownership invariant
   await idbDelete("annotations", id);
+  queueCloudAnnotationDelete(id);
   bump("annotations");
 }
 
@@ -864,6 +894,7 @@ export async function appendChapterToDocument(
     userId: doc.userId,
     chapters,
   });
+  queueCloudBookUpsert(updated, chapters);
   await logActivity(
     "story",
     `Ankaa appended “${title}” to “${doc.title}”`,
@@ -916,6 +947,7 @@ export async function saveStoryToLibrary(
     userId: row.userId,
     chapters,
   });
+  queueCloudBookUpsert(row, chapters);
   await logActivity(
     "upload",
     `Saved Ankaa draft “${row.title}” to the library`,
@@ -926,6 +958,7 @@ export async function saveStoryToLibrary(
 
 export async function putStory(story: StoryRow): Promise<void> {
   await idbPut("stories", story);
+  queueCloudStoryUpsert(story);
   bump("stories");
 }
 
@@ -935,7 +968,9 @@ export async function patchStory(
 ): Promise<void> {
   const row = await idbGet<StoryRow>("stories", id);
   if (!row || row.userId !== me()) return;
-  await idbPut("stories", { ...row, ...patch, id });
+  const next = { ...row, ...patch, id };
+  await idbPut("stories", next);
+  queueCloudStoryUpsert(next);
   bump("stories");
 }
 
@@ -947,6 +982,7 @@ export async function deleteStory(id: string): Promise<void> {
   const row = await idbGet<StoryRow>("stories", id);
   if (row && row.userId !== me()) return; // ownership invariant
   await idbDelete("stories", id);
+  queueCloudStoryDelete(id);
   bump("stories");
 }
 
@@ -1041,6 +1077,12 @@ export async function clearCurrentProfileData(): Promise<void> {
     cancelAllJobs();
     await settleWrites();
     const mine = getUserId();
+    // Collect document ids before deleting them so their Luma chat transcripts
+    // stored in localStorage are also purged completely.
+    const docs = await idbAll<{ id: string; userId?: string }>("documents");
+    for (const d of docs) {
+      if (!d.userId || d.userId === mine) removeDocChatStorage(d.id);
+    }
     for (const s of USER_STORES) {
       await deleteOwnedRows(s, mine, true);
     }
@@ -1067,6 +1109,12 @@ export async function deleteProfileData(profileId: string): Promise<void> {
   suspendWrites();
   try {
     await settleWrites();
+    const docs = await idbAllByIndex<{ id: string }>(
+      "documents",
+      "by_user",
+      profileId,
+    );
+    for (const d of docs) removeDocChatStorage(d.id);
     for (const s of USER_STORES) {
       await deleteOwnedRows(s, profileId, false);
     }

@@ -9,9 +9,9 @@ import { BrandMark } from "@/components/brand";
 const App = dynamic(() => import("@/App"), {
   ssr: false,
   loading: () => (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-ink-950">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-ink-900 text-mist-200">
       <BrandMark size={64} animated className="text-gold-500" strokeWidth={2.5} />
-      <p className="text-[11px] font-display uppercase tracking-[0.3em] text-mist-500 animate-pulse-soft">
+      <p className="text-xs font-display tracking-[0.2em] uppercase text-mist-500">
         Opening the reading room…
       </p>
     </div>

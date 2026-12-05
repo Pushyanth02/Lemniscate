@@ -103,8 +103,10 @@ export {
   compactHistory,
   buildLumaContext,
   askLumaStream,
+  compareLumaStream,
   type LumaContext,
   type LumaResult,
+  type CompareModelResult,
 } from "./luma";
 export {
   getOuroArtifact,

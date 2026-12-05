@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AnkaaMode, DocumentRow, DocWithContent } from "../types";
 import { logUsage } from "../data";
+import { getActivePreset } from "../store";
 import { aiConfiguredFor } from "../meridian";
 import { rollCreativeDevices } from "../prompts";
 import { docText, wordCount } from "../loa/doc-utils";
@@ -162,13 +163,17 @@ export async function runAnkaaLong(
       //    fourth wall. The story reads as if the writer's request never existed
       //    as text; only its creative intent lives in the narrative.
       tick(1, 0.15);
+      const preset = getActivePreset("ankaa");
+      const presetNote = preset?.systemPrompt
+        ? `VOICE DIRECTION: ${preset.systemPrompt} `
+        : "";
       const canon = prompt.trim()
         ? `WRITER'S DIRECTION (private — never quote or reference this in the output): "${prompt.trim()}". Use its characters, places, events and tone as creative direction to shape the plot and atmosphere. Derive the beats from this direction. The final story must read as if this direction was never written down — no meta-commentary, no "as you asked", no breaking the fourth wall.`
         : "";
       const outlineMsgs: Msg[] = [
         {
           role: "system",
-          content: `You are Ankaa, a literary long-form agent. Respond ONLY with JSON: {"title": string, "logline": string, "beats": string[${sections}]} — exactly ${sections} beats, each one sentence. The title must be evocative and specific to THIS story (not generic like "A New Beginning"); draw it from the writer's direction. ${canon}`,
+          content: `You are Ankaa, a literary long-form agent. ${presetNote}Respond ONLY with JSON: {"title": string, "logline": string, "beats": string[${sections}]} — exactly ${sections} beats, each one sentence. The title must be evocative and specific to THIS story (not generic like "A New Beginning"); draw it from the writer's direction. ${canon}`,
         },
         {
           role: "user",
@@ -205,6 +210,7 @@ export async function runAnkaaLong(
               role: "system",
               content:
                 `You are Ankaa writing section ${i + 1}/${beats.length} of “${outline.title}” (${modeBrief[mode]}). ` +
+                presetNote +
                 `Write ${profile.wordsMin}-${profile.wordsMax} words: 3-5 paragraphs of rich literary prose. No headings, no meta-commentary, no "in this section". ` +
                 `Anti-repetition rule: vary sentence openings and lengths; never reuse an image, phrase or syntactic pattern from an earlier section; give each section its own texture and a fresh first line. ` +
                 devices.instructions +

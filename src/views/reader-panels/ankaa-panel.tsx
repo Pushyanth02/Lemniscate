@@ -265,10 +265,10 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
                 aria-checked={mode === m.id}
                 onClick={() => setMode(m.id)}
                 className={cx(
-                  "text-left rounded-xl border p-3 transition-all press",
+                  "text-left rounded-xl border p-3 transition-colors press",
                   mode === m.id
-                    ? "border-ankaa-500/70 bg-ankaa-500/9 shadow-[0_0_0_3px_rgb(213_133_79/0.10)]"
-                    : "border-ink-600 hover:border-ink-500 bg-ink-875 hover:bg-ink-800",
+                    ? "border-ankaa-500/70 bg-ankaa-500/10"
+                    : "border-ink-700 hover:border-ink-600 bg-ink-875 hover:bg-ink-800",
                 )}
               >
                 <span
@@ -313,7 +313,7 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={`Optional but powerful: name characters, places, tone. e.g. “A winter storm, an unsent letter, and ${doc.author === "Unknown author" ? "the keeper's confession" : "a confession at the door"}.”`}
             aria-label="Ankaa writing prompt"
-            className="w-full rounded-xl border border-ink-600 bg-ink-850 px-3.5 py-3 text-sm text-mist-100 placeholder:text-mist-500 focus:border-ankaa-500 focus:shadow-[0_0_0_3px_rgb(213_133_79/0.12)] outline-none transition-all resize-y leading-relaxed"
+            className="w-full rounded-xl border border-ink-700 bg-ink-850 px-3.5 py-3 text-sm text-mist-100 placeholder:text-mist-500 focus:border-ankaa-500 outline-none transition-colors resize-y leading-relaxed"
           />
           <p className="text-[10px] text-mist-600 mt-1.5 leading-relaxed">
             Everything you name becomes canon. Ankaa weaves it through every

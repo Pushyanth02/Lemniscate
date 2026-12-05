@@ -73,10 +73,10 @@ export default function Settings() {
                 onClick={() => nav.go("settings", { sub: s.id })}
                 aria-current={active ? "true" : undefined}
                 className={cx(
-                  "group flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-left text-sm font-body font-medium whitespace-nowrap transition-all border shrink-0 lg:w-full",
+                  "group flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-left text-sm font-body font-medium whitespace-nowrap transition-colors border shrink-0 lg:w-full",
                   active
-                    ? "bg-gold-500/10 text-gold-300 border-gold-700/50 shadow-[0_0_0_3px_var(--acc-soft)]"
-                    : "text-mist-400 hover:text-mist-100 hover:bg-ink-750/60 border-transparent",
+                    ? "bg-ink-850 text-mist-100 border-ink-700"
+                    : "text-mist-400 hover:text-mist-100 hover:bg-ink-800/60 border-transparent",
                 )}
               >
                 <s.icon

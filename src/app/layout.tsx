@@ -3,9 +3,10 @@ import "./fonts.css";
 import "./globals.css";
 import { FAQ_ITEMS } from "../lib/faq";
 
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
 const SITE_URL = "https://lemniscate.app";
 const SITE_DESCRIPTION =
-  "A local-first AI reading room where documents become living, interactive experiences. Your library lives in your browser; AI features send only the excerpts you ask about, directly to the provider you choose.";
+  "Lemniscate 2.0 is a local-first AI reading room with optional encrypted Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or synced across devices, with BYOK AI companions.";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -28,12 +29,12 @@ const structuredData = {
         priceCurrency: "USD",
       },
       featureList: [
-        "Local-first document library (PDF, EPUB, DOCX, PPTX, Markdown, TXT, HTML)",
-        "Offline NLP engine: summaries, study sets, quizzes, flashcards",
-        "Margin AI companion with citations from the open book",
+        "Local-first document library (PDF, EPUB, DOCX, PPTX, Markdown, TXT, HTML) with optional Cloud SQL & Firestore sync",
+        "Offline NLP engine: summaries, study sets, quizzes, spaced-repetition flashcards",
+        "Margin AI companion with citations and side-by-side model comparison",
         "Long-form writing companion with background job queue",
-        "Free AI models from OpenRouter, Gemini, Grok, Groq, Mistral, Cerebras",
-        "Reader typography controls, annotations, bookmarks, focus mode",
+        "Free & frontier AI models from OpenRouter, Gemini, Grok, Groq, Mistral, Cerebras",
+        "Reader typography controls, read-aloud audio sync, annotations, bookmarks, focus mode",
       ],
       creator: {
         "@type": "Organization",
@@ -125,11 +126,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/icon.svg", type: "image/svg+xml", sizes: "512x512" },
+      { url: `${BASE_PATH}/favicon.svg`, type: "image/svg+xml" },
+      { url: `${BASE_PATH}/icon.svg`, type: "image/svg+xml", sizes: "512x512" },
     ],
-    shortcut: "/favicon.svg",
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    shortcut: `${BASE_PATH}/favicon.svg`,
+    apple: [{ url: `${BASE_PATH}/apple-touch-icon.png`, sizes: "180x180" }],
   },
   openGraph: {
     title: "Lemniscate — Open the reading room",
@@ -161,7 +162,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#13100a",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf9f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#110f0d" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -190,8 +194,8 @@ export default function RootLayout({
           httpEquiv="Content-Security-Policy"
           content={
             process.env.NODE_ENV === "production"
-              ? String.raw`default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'`
-              : String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'`
+              ? String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'`
+              : String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'`
           }
         />
         <style>{`
@@ -208,29 +212,35 @@ export default function RootLayout({
             first paint of the landing hero lands with its real faces. */}
         <link
           rel="preload"
-          href="/fonts/co3bmX5slCNuHLi8bLeY9MK7whWMhyjYqXtK.woff2"
+          href={`${BASE_PATH}/fonts/co3bmX5slCNuHLi8bLeY9MK7whWMhyjYqXtK.woff2`}
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/fonts/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2"
+          href={`${BASE_PATH}/fonts/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2`}
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/fonts/co3ZmX5slCNuHLi8bLeY9MK7whWMhyjYrEtImSo.woff2"
+          href={`${BASE_PATH}/fonts/co3ZmX5slCNuHLi8bLeY9MK7whWMhyjYrEtImSo.woff2`}
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var r=localStorage.getItem('lemniscate:prefs');var p=r?JSON.parse(r):null;var m=p&&p.colorMode?p.colorMode:'light';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var el=document.documentElement;if(d){el.classList.add('dark');el.style.colorScheme='dark';}else{el.classList.remove('dark');el.style.colorScheme='light';}if(p&&typeof p.accent==='string'&&/^[a-z]+$/.test(p.accent)){el.dataset.accent=p.accent;}}catch(e){}})();",
+          }}
+        />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData),
+            __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
           }}
         />
         {/* Offline shell: register the service worker after first load.
@@ -240,8 +250,7 @@ export default function RootLayout({
         {process.env.NODE_ENV === "production" ? (
           <script
             dangerouslySetInnerHTML={{
-              __html:
-                "if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}",
+              __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('${BASE_PATH}/sw.js').catch(function(){});});}`,
             }}
           />
         ) : null}

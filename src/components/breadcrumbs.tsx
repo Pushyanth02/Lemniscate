@@ -1,18 +1,11 @@
 "use client";
 
-import { CaretRight, House } from "@phosphor-icons/react";
-import { useNav, usePrefs } from "../lib/store";
+import { CaretRight } from "@phosphor-icons/react";
+import { useNav } from "../lib/store";
 import type { View } from "../lib/types";
 import { cx } from "../lib/utils";
 
-/* Breadcrumb row rendered directly under the AppHeader (above <main>) by
-   App.tsx. The trail is derived from the nav store plus the active
-   document's title, so it stays truthful without prop drilling. It scrolls
-   away naturally — only the header itself is sticky. */
-
-/** Long document titles collapse to ~28 chars so the row never wraps
- *  awkwardly on a 390px phone; the full name rides along in title/tooltip. */
-const MAX_CRUMB = 28;
+const MAX_CRUMB = 34;
 
 function ellipsize(s: string, max = MAX_CRUMB): string {
   const t = s.trim();
@@ -21,14 +14,14 @@ function ellipsize(s: string, max = MAX_CRUMB): string {
 
 interface Crumb {
   label: string;
-  /** Nav target; the current (last) crumb has none. */
   to?: View;
-  /** Full untruncated text for the tooltip, when the label is ellipsized. */
   full?: string;
 }
 
 function trailFor(view: View, docTitle: string | null): Crumb[] {
   switch (view) {
+    case "dashboard":
+      return [{ label: "Dashboard" }];
     case "library":
       return [{ label: "Library" }];
     case "reader":
@@ -42,7 +35,7 @@ function trailFor(view: View, docTitle: string | null): Crumb[] {
     case "upload":
       return [
         { label: "Library", to: "library" },
-        { label: "Add documents" },
+        { label: "Import" },
       ];
     case "create":
       return [{ label: "Writing desk" }];
@@ -59,7 +52,6 @@ function trailFor(view: View, docTitle: string | null): Crumb[] {
     case "legal":
       return [{ label: "Terms & privacy" }];
     default:
-      /* landing and dashboard ARE home — no trail below the header. */
       return [];
   }
 }
@@ -67,21 +59,21 @@ function trailFor(view: View, docTitle: string | null): Crumb[] {
 export function Breadcrumbs({ docTitle }: { docTitle: string | null }) {
   const view = useNav((s) => s.view);
   const go = useNav((s) => s.go);
-  const readerFocus = usePrefs((s) => s.prefs.reader.focusMode);
 
   const trail = trailFor(view, docTitle);
   if (trail.length === 0) return null;
-  /* focus mode is an immersive reader state — let the page be only the book */
-  if (view === "reader" && readerFocus) return null;
 
-  const crumbs: Crumb[] = [{ label: "Home", to: "dashboard" }, ...trail];
+  const crumbs: Crumb[] =
+    view === "dashboard"
+      ? trail
+      : [{ label: "Study", to: "dashboard" }, ...trail];
 
   return (
-    <nav aria-label="Breadcrumb" className="border-b border-ink-800/60">
+    <nav aria-label="Breadcrumb" className="min-w-0">
       <ol
         itemScope
         itemType="https://schema.org/BreadcrumbList"
-        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center gap-1 text-xs font-medium whitespace-nowrap overflow-x-auto"
+        className="flex items-center gap-1 text-[13px] whitespace-nowrap overflow-hidden"
       >
         {crumbs.map((crumb, i) => {
           const current = i === crumbs.length - 1;
@@ -101,7 +93,7 @@ export function Breadcrumbs({ docTitle }: { docTitle: string | null }) {
                   aria-current="page"
                   itemProp="name"
                   title={crumb.full}
-                  className="px-1 py-1 text-mist-200 max-w-[60vw] sm:max-w-xs truncate"
+                  className="font-medium text-mist-100 truncate"
                 >
                   {crumb.label}
                 </span>
@@ -110,27 +102,17 @@ export function Breadcrumbs({ docTitle }: { docTitle: string | null }) {
                   <button
                     type="button"
                     itemProp="name"
-                    aria-label={crumb.to === "dashboard" ? "Home" : undefined}
                     onClick={() => {
                       if (crumb.to) go(crumb.to);
                     }}
                     title={crumb.full}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-mist-500 hover:text-gold-400 hover:bg-ink-750/60 transition-colors"
+                    className="text-mist-500 hover:text-mist-100 transition-colors"
                   >
-                    {crumb.to === "dashboard" && (
-                      <House className="w-3 h-3 shrink-0" aria-hidden />
-                    )}
-                    <span
-                      className={
-                        crumb.to === "dashboard" ? "hidden sm:inline" : undefined
-                      }
-                    >
-                      {crumb.label}
-                    </span>
+                    {crumb.label}
                   </button>
                   <CaretRight
                     aria-hidden
-                    className="w-3 h-3 text-mist-700 shrink-0"
+                    className="w-3 h-3 text-mist-600 shrink-0"
                   />
                 </>
               )}

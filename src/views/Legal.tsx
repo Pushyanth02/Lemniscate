@@ -194,7 +194,7 @@ export default function Legal() {
       {/* ── title page chrome, centered like a book's half-title ── */}
       <header className="pt-10 sm:pt-14 pb-8 sm:pb-10 text-center px-4">
         <p className="font-mono text-[10px] tracking-[0.28em] uppercase text-mist-500">
-          Lemniscate · Cloth &amp; Gilt edition
+          Lemniscate · Local-first edition
         </p>
         <h1 className="mt-3 font-display italic font-medium text-3xl sm:text-[2.6rem] leading-tight text-mist-100">
           Terms &amp; privacy
@@ -208,7 +208,7 @@ export default function Legal() {
         <div
           role="tablist"
           aria-label="Legal documents"
-          className="mt-7 inline-flex items-center rounded-full border border-ink-600 bg-ink-850/70 p-1 gap-1"
+          className="mt-7 inline-flex items-center rounded-lg border border-ink-700 bg-ink-850 p-1 gap-1"
         >
           {tabs.map((t) => {
             const on = tab === t.id;
@@ -226,7 +226,7 @@ export default function Legal() {
                 }}
                 onKeyDown={onTabKey}
                 className={cx(
-                  "rounded-full px-5 py-2 text-[13px] font-body font-medium tracking-wide transition-colors press",
+                  "rounded-md px-5 py-2 text-[13px] font-body font-medium tracking-wide transition-colors press",
                   on
                     ? "bg-gold-500/12 text-gold-300 border border-gold-700/40"
                     : "text-mist-400 hover:text-mist-100 border border-transparent",
@@ -351,7 +351,7 @@ export default function Legal() {
           <footer className="mt-12 pt-8 border-t border-paper-line text-center">
             <button
               onClick={() => go("dashboard")}
-              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-body font-medium text-paper-ink-soft hover:text-gold-800 transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-body font-medium text-paper-ink-soft hover:text-gold-800 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
               Return to the reading room

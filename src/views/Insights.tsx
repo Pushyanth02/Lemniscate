@@ -2,18 +2,15 @@ import { memo, useEffect, useMemo, useState } from "react";
 import {
   ChartBar,
   ClockCounterClockwise as HistoryIcon,
-  ChatCircleDots,
-  Scroll,
-  PenNib,
   TrendUp,
 } from "@phosphor-icons/react";
 import { useNav, usePrefs } from "../lib/store";
 import { useDocuments, useActivity, useUsage } from "../lib/data";
+import { ARTWORK } from "../lib/artwork";
 import type { ActivityType, BotId } from "../lib/types";
 import { fmtBytes, fmtWords, cx } from "../lib/utils";
 import {
   Panel,
-  Badge,
   Progress,
   Skeleton,
   Tabs,
@@ -22,6 +19,7 @@ import {
   Eyebrow,
 } from "../components/ui";
 import { ActivityLine, CoverArt, LazyNumberFlow } from "../components/bits";
+import { LumaSigil, OuroSigil, AnkaaSigil } from "../components/sigils";
 
 const DAY = 86_400_000;
 
@@ -41,23 +39,43 @@ export default function Insights() {
   useEffect(() => {
     document.title = `Lemniscate — ${tab === "history" ? "History" : "Insights"}`;
   }, [tab]);
+  const [imgFailed, setImgFailed] = useState(false);
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-      <div className="mb-8 sm:mb-9">
-        <Eyebrow className="mb-3">The ledger</Eyebrow>
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="panel rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[1.35fr_0.65fr] mb-8">
+        <div className="p-6 sm:p-7 flex flex-col justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-5xl text-mist-100 tracking-tight leading-[1.05]">
+            <Eyebrow className="mb-2.5">The ledger</Eyebrow>
+            <h1 className="font-display font-semibold text-3xl sm:text-4xl text-mist-100 tracking-tight leading-[1.05]">
               Insights
             </h1>
             <p className="text-sm text-mist-500 mt-2.5 max-w-md leading-relaxed">
               A quiet ledger of your reading life, and of the companions’ work.
             </p>
           </div>
-          <Badge tone="muted">
-            <TrendUp className="w-3 h-3" />
-            local-first
-          </Badge>
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono text-mist-500">
+            <TrendUp className="w-3.5 h-3.5 text-gold-400" />
+            Local-first ledger
+          </span>
+        </div>
+        <div className="hidden md:block relative min-h-[11rem] bg-ink-875 border-l border-ink-700 overflow-hidden">
+          {!imgFailed ? (
+            <img
+              src={ARTWORK.manuscriptFolio}
+              alt="Open archival ledger and fountain pen in warm morning daylight"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div
+              className="w-full h-full"
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--color-ink-800), var(--color-ink-875))",
+              }}
+            />
+          )}
         </div>
       </div>
       <Tabs
@@ -119,7 +137,7 @@ const Bars = memo(function Bars({
             x2={W - pad.r}
             y1={pad.t + (H - pad.t - pad.b) * (1 - g)}
             y2={pad.t + (H - pad.t - pad.b) * (1 - g)}
-            stroke="rgb(43 43 52 / 0.7)"
+            stroke="var(--color-ink-700)"
             strokeWidth="1"
             strokeDasharray="3 4"
           />
@@ -171,7 +189,7 @@ const Bars = memo(function Bars({
                   y={H - 8}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#81817b"
+                  fill="var(--color-mist-500)"
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {d.label}
@@ -210,7 +228,7 @@ const Donut = memo(function Donut({
         cy="70"
         r={R}
         fill="none"
-        stroke="#2b2b34"
+        stroke="var(--color-ink-800)"
         strokeWidth="18"
       />
       {data.map((d) => {
@@ -243,7 +261,7 @@ const Donut = memo(function Donut({
         textAnchor="middle"
         fontSize="22"
         fontWeight="600"
-        fill="#e3e3df"
+        fill="var(--color-mist-100)"
         style={{ fontFamily: "var(--font-display)" }}
       >
         {total}
@@ -253,7 +271,7 @@ const Donut = memo(function Donut({
         y="83"
         textAnchor="middle"
         fontSize="9"
-        fill="#81817b"
+        fill="var(--color-mist-500)"
         style={{ fontFamily: "var(--font-mono)" }}
         letterSpacing="1"
       >
@@ -415,7 +433,9 @@ function Analytics() {
             <h2 className="font-display font-semibold text-lg sm:text-xl text-mist-100">
               Activity · last 14 days
             </h2>
-            <Badge tone="muted">{activity.length} events total</Badge>
+            <span className="text-xs font-mono text-mist-500 tabular-nums">
+              {activity.length} events total
+            </span>
           </div>
           <Bars data={trend} />
         </Panel>
@@ -426,8 +446,8 @@ function Analytics() {
           </h2>
           {botData.length === 0 ? (
             <div className="text-center py-10">
-              <div className="w-12 h-12 rounded-xl border border-ink-600 bg-ink-800 flex items-center justify-center text-mist-500 mx-auto mb-3">
-                <ChatCircleDots className="w-5 h-5" />
+              <div className="w-12 h-12 rounded-xl border border-ink-600 bg-ink-800 flex items-center justify-center text-gold-400 mx-auto mb-3">
+                <LumaSigil className="w-5 h-5" />
               </div>
               <p className="text-sm text-mist-500 max-w-56 mx-auto leading-relaxed">
                 No companion calls yet; open the reader and say hello to
@@ -492,7 +512,11 @@ function Analytics() {
           <h2 className="font-display font-semibold text-lg sm:text-xl text-mist-100">
             The shelf, by progress
           </h2>
-          {docs.length > 0 && <Badge tone="muted">top {shelf.length}</Badge>}
+          {docs.length > 0 && (
+            <span className="text-xs font-mono text-mist-500 tabular-nums">
+              Top {shelf.length}
+            </span>
+          )}
         </div>
         {docs.length === 0 ? (
           <p className="text-sm text-mist-500 py-6 text-center">
@@ -597,8 +621,8 @@ function HistoryView() {
               className={cx(
                 "px-3.5 py-2 rounded-lg border text-xs font-body font-medium transition-all min-h-10",
                 active
-                  ? "border-gold-600 text-gold-300 bg-gold-500/10 shadow-[0_0_20px_-10px_var(--acc-glow)]"
-                  : "border-ink-600 text-mist-400 hover:text-mist-200 hover:border-ink-500 bg-ink-850/40",
+                  ? "border-gold-600/60 text-gold-300 bg-gold-500/10"
+                  : "border-ink-700 text-mist-400 hover:text-mist-100 hover:border-ink-600 bg-ink-850",
               )}
             >
               {f.label}
@@ -656,15 +680,15 @@ function HistoryView() {
       )}
       <p className="mt-8 text-[11px] text-mist-600 flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="flex items-center gap-1.5">
-          <ChatCircleDots className="w-3.5 h-3.5 text-gold-600" />
+          <LumaSigil className="w-3.5 h-3.5 text-gold-500" />
           Companion calls are metered separately in Analytics
         </span>
         <span className="flex items-center gap-1.5">
-          <Scroll className="w-3.5 h-3.5 text-ouro-500" />
+          <OuroSigil className="w-3.5 h-3.5 text-ouro-500" />
           study sets are cached
         </span>
         <span className="flex items-center gap-1.5">
-          <PenNib className="w-3.5 h-3.5 text-ankaa-500" />
+          <AnkaaSigil className="w-3.5 h-3.5 text-ankaa-500" />
           drafts live at the writing desk.
         </span>
       </p>

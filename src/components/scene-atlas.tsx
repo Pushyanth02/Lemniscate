@@ -553,7 +553,7 @@ function PassageWithHighlight({
       {span ? (
         <>
           {text.slice(0, span[0])}
-          <mark className="bg-gold-500/15 text-gold-200 rounded-sm px-0.5">
+          <mark className="bg-highlight text-highlight-ink rounded-sm px-1">
             {text.slice(span[0], span[1])}
           </mark>
           {text.slice(span[1])}
@@ -699,10 +699,10 @@ export function MotifStrip({
             onClick={() => onToggle(motif)}
             aria-pressed={on}
             className={cx(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-body transition-colors",
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-body transition-colors",
               on
-                ? "border-gold-600 bg-gold-500/15 text-gold-200"
-                : "border-ink-600 bg-ink-800/70 text-mist-300 hover:border-gold-700/60 hover:text-gold-200",
+                ? "border-gold-600/70 bg-gold-500/12 text-gold-300"
+                : "border-ink-700 bg-ink-850 text-mist-300 hover:border-gold-700/60 hover:text-gold-300",
             )}
             title={
               on
@@ -938,16 +938,12 @@ function AtlasCardInner({
           </p>
         )}
         {scene.characters.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {scene.characters.map((c) => (
-              <span
-                key={c}
-                className="text-[11px] font-body px-2 py-0.5 rounded-full border border-ink-600 bg-ink-800 text-mist-200"
-              >
-                {c}
-              </span>
-            ))}
-          </div>
+          <p className="mt-3 text-[12px] font-body text-mist-300">
+            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist-600 mr-2">
+              Cast
+            </span>
+            {scene.characters.join(" · ")}
+          </p>
         )}
         {(scene.sensory?.length ?? 0) > 0 && (
           <p className="mt-3 text-[12px] font-body text-mist-400">
@@ -976,10 +972,10 @@ function AtlasCardInner({
                 onClick={() => onMotif(m)}
                 aria-pressed={activeMotif === m}
                 className={cx(
-                  "text-[11px] font-body px-2 py-0.5 rounded-full border transition-colors",
+                  "text-[11px] font-body px-2 py-0.5 rounded-md border transition-colors",
                   activeMotif === m
-                    ? "border-gold-600 bg-gold-500/15 text-gold-200"
-                    : "border-ink-600 bg-ink-800/60 text-mist-300 hover:border-gold-700/60 hover:text-gold-200",
+                    ? "border-gold-600/70 bg-gold-500/12 text-gold-300"
+                    : "border-ink-700 bg-ink-850 text-mist-300 hover:border-gold-700/60 hover:text-gold-300",
                 )}
               >
                 {m}

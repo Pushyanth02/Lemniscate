@@ -306,7 +306,8 @@ async function loadPdfJs(): Promise<PdfJsModule> {
       if (!workerReady) {
         try {
           // The worker file is served statically from /public.
-          pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+          const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
+          pdfjs.GlobalWorkerOptions.workerSrc = `${basePath}/pdf.worker.min.mjs`;
           workerReady = true;
         } catch {
           /* fall through to tier 2 at parse time */

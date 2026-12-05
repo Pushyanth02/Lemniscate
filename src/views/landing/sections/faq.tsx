@@ -11,7 +11,7 @@ import { FAQ_ITEMS } from "../../../lib/faq";
 
 export function Faq() {
   return (
-    <section id="faq" className="border-t border-ink-700/60 bg-ink-900/40">
+    <section id="faq" className="border-t border-ink-700 bg-ink-900 scroll-mt-20">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
         <Reveal>
           <Eyebrow className="mb-3">Plain answers</Eyebrow>

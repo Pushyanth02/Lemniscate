@@ -41,8 +41,6 @@ export default function Landing() {
   const [pasteText, setPasteText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  /* the shelf is real: only documents actually on this device, most
-     recently read first. Nothing staged, nothing random. */
   const openDoc = useNav((s) => s.openDoc);
   const docsQ = useDocuments();
   const docs = useMemo(
@@ -50,11 +48,6 @@ export default function Landing() {
     [docsQ.data],
   );
 
-  /* the wall is real too: this identity's annotations, newest first.
-     Watches the annotations store, so a mark made in the reader is on
-     the wall the moment this view next renders — no reload. DB v6:
-     a descending composite-index cursor fetches just the six the wall
-     shows, never the whole store. */
   const marksQ = useQuery(
     () =>
       idbLatestByComposite<AnnotationRow>(
@@ -68,13 +61,10 @@ export default function Landing() {
   );
   const marks = useMemo(() => marksQ.data ?? [], [marksQ.data]);
 
-  /* borrowed lines for the empty wall + the floating hero page —
-     session-stable, never flickering mid-view */
   const borrowed = useSessionPicks(READING_QUOTES, 6);
   const heroPicks = useSessionPicks(CARD_QUOTES, 1);
   const heroQuote = heroPicks?.[0];
 
-  /* header deepens once the page starts moving */
   const { scrollY } = useScroll();
   useMotionValueEvent(scrollY, "change", (y) => {
     setScrolled((prev) => {
@@ -83,7 +73,6 @@ export default function Landing() {
     });
   });
 
-  /* scroll-spy: highlight nav link for the section currently in view */
   useEffect(() => {
     const observers: IntersectionObserver[] = [];
     SECTION_IDS.forEach((id) => {
@@ -105,7 +94,6 @@ export default function Landing() {
     return () => observers.forEach((o) => o.disconnect());
   }, []);
 
-  /* Hand a selected file to the Upload view for immediate processing. */
   const handoffFile = useCallback(
     (file: File) => {
       setPendingFile(file);
@@ -116,13 +104,12 @@ export default function Landing() {
 
   return (
     <div
-      className="min-h-screen bg-ink-950 text-mist-200 relative overflow-x-clip font-body"
+      className="min-h-screen bg-ink-900 text-mist-100 relative overflow-x-clip font-body"
       onDragOver={(e) => {
         e.preventDefault();
         if (!dragOver) setDragOver(true);
       }}
       onDragLeave={(e) => {
-        /* only clear when the pointer leaves the window entirely */
         if (!e.relatedTarget) setDragOver(false);
       }}
       onDrop={(e) => {
@@ -132,7 +119,6 @@ export default function Landing() {
         if (f) handoffFile(f);
       }}
     >
-      {/* ---------- header (full-width sticky bar) + mobile menu ---------- */}
       <LandingHeader
         scrolled={scrolled}
         activeSection={activeSection}
@@ -140,7 +126,6 @@ export default function Landing() {
         onEnter={() => go("dashboard")}
       />
 
-      {/* ---------- hero · format ledger · the margin (reader showcase) ---------- */}
       <Hero
         heroQuote={heroQuote}
         docs={docs}
@@ -150,7 +135,6 @@ export default function Landing() {
         onLibrary={() => go("library")}
       />
 
-      {/* ---------- my library — the real shelf, nothing staged ---------- */}
       <Shelf
         docs={docs}
         docsQ={docsQ}
@@ -159,13 +143,10 @@ export default function Landing() {
         onLibrary={() => go("library")}
       />
 
-      {/* ---------- companions — engraved plates, hand-drawn sigils ---------- */}
       <Companions />
 
-      {/* ---------- the instruments: one console, two engines ---------- */}
       <Instruments />
 
-      {/* ---------- notes & marginalia — the live commonplace wall ---------- */}
       <Marginalia
         marksQ={marksQ}
         marks={marks}
@@ -175,19 +156,15 @@ export default function Landing() {
         onHistory={() => go("history")}
       />
 
-      {/* ---------- features ---------- */}
       <Features onSettings={() => go("settings")} />
 
-      {/* ---------- FAQ — plain answers, mirrored in FAQPage structured data ---------- */}
       <Faq />
 
-      {/* ---------- CTA ---------- */}
       <Cta
         onUpload={() => fileInputRef.current?.click()}
         onPaste={() => setPasteOpen(true)}
       />
 
-      {/* ---------- footer ---------- */}
       <LandingFooter
         onLibrary={() => go("library")}
         onSettings={() => go("settings")}
@@ -195,23 +172,24 @@ export default function Landing() {
         onPrivacy={() => go("legal", { sub: "privacy" })}
       />
 
-      {/* ---------- full-page drag handoff ---------- */}
+      {/* Full-page drag handoff */}
       <AnimatePresence>
         {dragOver && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-60 pointer-events-none bg-ink-950/70 backdrop-blur-sm flex items-center justify-center p-6"
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-60 pointer-events-none backdrop-blur-sm flex items-center justify-center p-6"
+            style={{ background: "var(--surface-backdrop)" }}
             aria-hidden
           >
-            <div className="rounded-2xl border-2 border-dashed border-gold-500 bg-ink-950/70 px-8 py-10 sm:px-14 sm:py-12 text-center shadow-glow-gold">
-              <CloudArrowUp className="w-10 h-10 mx-auto mb-4 text-gold-400" />
+            <div className="rounded-xl border-2 border-dashed border-gold-500 bg-ink-850 px-8 py-10 sm:px-14 sm:py-12 text-center shadow-float">
+              <CloudArrowUp className="w-10 h-10 mx-auto mb-4 text-gold-500" />
               <p className="font-display text-2xl sm:text-3xl text-mist-100">
-                Drop to open it in the reading room
+                Drop to open in the reading room
               </p>
-              <p className="mt-3 text-[10px] font-body tracking-[0.22em] uppercase text-mist-500">
+              <p className="mt-3 text-xs font-mono tracking-[0.14em] uppercase text-mist-500">
                 PDF · EPUB · DOCX · PPTX · Markdown · TXT · HTML
               </p>
             </div>
@@ -219,7 +197,7 @@ export default function Landing() {
         )}
       </AnimatePresence>
 
-      {/* ---------- paste-text dialog ---------- */}
+      {/* Paste-text dialog */}
       <Dialog
         open={pasteOpen}
         onClose={() => setPasteOpen(false)}
@@ -273,9 +251,6 @@ export default function Landing() {
         </div>
       </Dialog>
 
-      {/* Hidden file input — triggered by the hero + CTA buttons and any
-          drop on the page. On selection, the file is handed off to the
-          Upload view for processing. */}
       <input
         ref={fileInputRef}
         type="file"
@@ -284,7 +259,7 @@ export default function Landing() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) handoffFile(f);
-          e.target.value = ""; // reset so the same file can be re-selected
+          e.target.value = "";
         }}
       />
     </div>

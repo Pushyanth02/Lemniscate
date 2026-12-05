@@ -1,7 +1,9 @@
 import { useState } from "react";
 import {
   ArrowsClockwise,
+  CloudArrowUp,
   DownloadSimple,
+  SignOut,
   UserCircle,
   Warning,
 } from "@phosphor-icons/react";
@@ -14,6 +16,7 @@ import {
 } from "../../../lib/db";
 import { deleteProfileData } from "../../../lib/data";
 import { cx, timeAgo } from "../../../lib/utils";
+import { useAuth } from "../../../components/auth-provider";
 import { Button, Input, Panel } from "../../../components/ui";
 import { MONOGRAM_COLORS } from "../constants";
 import { useBackupExport } from "../use-backup-export";
@@ -30,6 +33,8 @@ export function ProfileSection({
   const { prefs, setPrefs } = usePrefs(
     useShallow((s) => ({ prefs: s.prefs, setPrefs: s.setPrefs })),
   );
+  const { user, signingIn, syncing, lastSyncedAt, signInWithGoogle, signOut, syncNow } =
+    useAuth();
   const [profileTick, setProfileTick] = useState(0);
   const { exporting, run } = useBackupExport();
   const others = listProfiles().filter(
@@ -38,6 +43,77 @@ export function ProfileSection({
 
   return (
     <>
+      <Panel className="p-5 sm:p-6">
+        <div className="flex items-center gap-2.5 mb-1.5">
+          <CloudArrowUp className="w-4 h-4 text-gold-400" />
+          <h2 className="font-display text-xl font-medium text-mist-100">
+            Cloud library account
+          </h2>
+        </div>
+        <p className="text-xs text-mist-500 mb-5 leading-relaxed">
+          Sign in with Google to back up your books, chapters, bookmarks,
+          highlights, and reading progress securely across devices. Reading
+          remains instant and offline-first on this device.
+        </p>
+        {user ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3.5 rounded-xl bg-ink-800 border border-ink-700 p-3.5">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-11 h-11 rounded-full object-cover border border-ink-700 shrink-0"
+                />
+              ) : (
+                <div className="w-11 h-11 rounded-full bg-gold-500/20 text-gold-400 border border-gold-500/30 flex items-center justify-center font-display text-lg shrink-0">
+                  {(user.displayName || user.email || "R")[0]?.toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-mist-100 truncate">
+                  {user.displayName || "Signed-in reader"}
+                </p>
+                <p className="text-xs text-mist-400 truncate">{user.email}</p>
+                {lastSyncedAt && (
+                  <p className="text-[11px] text-mist-600 mt-0.5">
+                    Last synced {timeAgo(lastSyncedAt)}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="outline"
+                loading={syncing}
+                onClick={() => void syncNow()}
+              >
+                <ArrowsClockwise className="w-4 h-4" />
+                Sync library now
+              </Button>
+              <Button variant="ghost" onClick={() => void signOut()}>
+                <SignOut className="w-4 h-4" />
+                Sign out
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="gold"
+              loading={signingIn}
+              onClick={() => void signInWithGoogle()}
+            >
+              <CloudArrowUp className="w-4 h-4" />
+              Sign in with Google
+            </Button>
+            <span className="text-xs text-mist-500">
+              Optional — your books stay private to your account.
+            </span>
+          </div>
+        )}
+      </Panel>
+
       <Panel className="p-5 sm:p-6">
         <div className="flex items-center gap-2.5 mb-1.5">
           <UserCircle className="w-4 h-4 text-gold-400" />

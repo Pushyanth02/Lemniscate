@@ -711,18 +711,57 @@ export function unregisterProfile(id: string): void {
   registeredThisSession.delete(id);
 }
 
-/** Every localStorage key this app owns. Used by full-device erasure and
- *  by tests that need a clean slate. */
+/** Every fixed localStorage key this app owns. Dynamic per-document keys
+ *  (e.g. `lemniscate:luma:<docId>`) are also swept by prefix during erasure. */
 export const APP_STORAGE_KEYS: readonly string[] = [
   UID_KEY,
   UID_CREATED_KEY,
   PROFILES_KEY,
   "lemniscate:prefs",
+  "lemniscate:whisper-dismissed",
+  "lemniscate:desk:v1",
 ];
 
-/** Remove all app-owned localStorage keys (identity, registry, prefs). */
+const APP_STORAGE_PREFIX = "lemniscate:";
+
+/** Remove one document's persisted Luma conversation transcript, if any. */
+export function removeDocChatStorage(docId: string): void {
+  if (!docId) return;
+  safeRemove(`${APP_STORAGE_PREFIX}luma:${docId}`);
+}
+
+/** Sweep every key beginning with `lemniscate:` from a Web Storage area. */
+function sweepPrefixedStorage(storage: Storage | undefined): void {
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k && k.startsWith(APP_STORAGE_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) storage.removeItem(k);
+  } catch {
+    localStorageBlockedFlag = true;
+  }
+}
+
+/** Remove all app-owned localStorage & sessionStorage keys (identity,
+ *  registry, prefs, Luma chat transcripts, desk state, and UI flags). */
 export function clearAppStorageKeys(): void {
   for (const k of APP_STORAGE_KEYS) safeRemove(k);
+  if (typeof localStorage !== "undefined") sweepPrefixedStorage(localStorage);
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(APP_STORAGE_PREFIX)) keys.push(k);
+      }
+      for (const k of keys) sessionStorage.removeItem(k);
+    } catch {
+      /* sessionStorage blocked — non-fatal */
+    }
+  }
   ephemeralId = null;
   registeredThisSession.clear();
 }

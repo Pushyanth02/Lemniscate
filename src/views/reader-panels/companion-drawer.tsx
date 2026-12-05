@@ -1,14 +1,21 @@
-import { ChatCircleDots, Scroll, PenNib } from "@phosphor-icons/react";
-import { Sheet, Tabs } from "../../components/ui";
+import { X } from "@phosphor-icons/react";
+import { IconBtn, Sheet, Tabs } from "../../components/ui";
+import { LumaSigil, OuroSigil, AnkaaSigil } from "../../components/sigils";
 import type { DocWithContent } from "../../lib/types";
 import { cx } from "../../lib/utils";
 import { LumaChat } from "./luma-chat";
 import { OuroPanel } from "./ouro-panel";
 import { AnkaaPanel } from "./ankaa-panel";
 
-/* ================= Companion drawer (Luma + Ouro + Ankaa) ================= */
+/* ================= Companion workbench (Luma + Ouro + Ankaa) ================= */
 
 export type CompanionTab = "luma" | "ouro" | "ankaa";
+
+export interface LumaSeed {
+  question: string;
+  nonce: number;
+  autoSend?: boolean;
+}
 
 export function CompanionDrawer({
   open,
@@ -19,6 +26,8 @@ export function CompanionDrawer({
   setTab,
   selection,
   seed,
+  docked = false,
+  topOffsetClass = "top-28 h-[calc(100vh-7rem)]",
 }: {
   open: boolean;
   onClose: () => void;
@@ -27,43 +36,37 @@ export function CompanionDrawer({
   tab: CompanionTab;
   setTab: (t: CompanionTab) => void;
   selection: string | null;
-  /** A question seeded from elsewhere in the app (e.g. the Scene Atlas'
-      “Ask Luma”): lands in the composer when its nonce changes. */
-  seed?: { question: string; nonce: number } | null;
+  seed?: LumaSeed | null;
+  /** When true (desktop lg+), renders as a docked split-pane column alongside the reader text. */
+  docked?: boolean;
+  topOffsetClass?: string;
 }) {
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      side="right"
-      width="max-w-lg"
-      title={
-        <Tabs
-          value={tab}
-          onChange={(id) => setTab(id as CompanionTab)}
-          tabs={[
-            {
-              id: "luma",
-              label: "Luma",
-              icon: <ChatCircleDots className="w-3.5 h-3.5" />,
-            },
-            {
-              id: "ouro",
-              label: "Ouro",
-              icon: <Scroll className="w-3.5 h-3.5" />,
-            },
-            {
-              id: "ankaa",
-              label: "Ankaa",
-              icon: <PenNib className="w-3.5 h-3.5" />,
-            },
-          ]}
-        />
-      }
-    >
-      {/* All three panels stay MOUNTED and are hidden via CSS when not the
-          active tab — this preserves their useState (chat messages, study
-          feed, draft prompt, live job state) across tab switches. */}
+  const tabHeader = (
+    <Tabs
+      value={tab}
+      onChange={(id) => setTab(id as CompanionTab)}
+      tabs={[
+        {
+          id: "luma",
+          label: "Luma",
+          icon: <LumaSigil size={15} />,
+        },
+        {
+          id: "ouro",
+          label: "Ouro",
+          icon: <OuroSigil size={15} />,
+        },
+        {
+          id: "ankaa",
+          label: "Ankaa",
+          icon: <AnkaaSigil size={15} />,
+        },
+      ]}
+    />
+  );
+
+  const panels = (
+    <>
       <div
         className={cx("flex flex-col h-full", tab !== "luma" && "hidden")}
         aria-hidden={tab !== "luma"}
@@ -87,6 +90,39 @@ export function CompanionDrawer({
       >
         <AnkaaPanel doc={doc} />
       </div>
+    </>
+  );
+
+  if (docked) {
+    return (
+      <aside
+        aria-label="Reading companions"
+        className={cx(
+          "w-[388px] xl:w-[420px] shrink-0 border-l border-ink-700 bg-ink-850 text-mist-100 sticky flex-col overflow-hidden",
+          topOffsetClass,
+          open ? "flex" : "hidden",
+        )}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-ink-700 shrink-0">
+          {tabHeader}
+          <IconBtn label="Close companion panel" onClick={onClose} className="w-8 h-8">
+            <X className="w-4 h-4" />
+          </IconBtn>
+        </div>
+        <div className="flex-1 min-h-0 overflow-hidden">{panels}</div>
+      </aside>
+    );
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      side="right"
+      width="max-w-lg"
+      title={tabHeader}
+    >
+      {panels}
     </Sheet>
   );
 }

@@ -78,22 +78,21 @@ export function Features({ onSettings }: { onSettings: () => void }) {
                     className="mt-auto pt-4 flex items-end gap-5 pb-1"
                     aria-hidden
                   >
-                    <span className="font-literata italic text-[26px] leading-none text-gold-200">
+                    <span className="font-literata italic text-[26px] leading-none text-gold-400">
                       Aa
                     </span>
-                    <span className="font-garamond text-[26px] leading-none text-mist-200">
+                    <span className="font-garamond text-[26px] leading-none text-mist-100">
                       Aa
                     </span>
-                    <span className="font-spectral text-[26px] leading-none text-mist-400">
+                    <span className="font-spectral text-[26px] leading-none text-mist-300">
                       Aa
                     </span>
-                    <span className="font-baskerville text-[26px] leading-none text-mist-600">
+                    <span className="font-baskerville text-[26px] leading-none text-mist-500">
                       Aa
                     </span>
                   </div>
                 )}
 
-                {/* annotations cell: a real mark sample */}
                 {f.title === "Annotations" && (
                   <p
                     className="mt-auto pt-4 font-literata text-[14px] leading-relaxed text-mist-400"
@@ -106,20 +105,19 @@ export function Features({ onSettings }: { onSettings: () => void }) {
                   </p>
                 )}
 
-                {/* scene cell: a real scene-card sample */}
-                {f.title === "Scene view" && (
+                {f.title === "Scene Atlas" && (
                   <div
-                    className="mt-auto pt-4 rounded-lg border border-ink-600 bg-ink-800/60 p-3.5"
+                    className="mt-auto pt-4 rounded-lg border border-ink-700 bg-ink-875 p-3.5"
                     aria-hidden
                   >
-                    <p className="text-[9px] font-mono tracking-[0.18em] text-mist-600 uppercase">
+                    <p className="text-[10px] font-mono tracking-[0.16em] text-mist-500 uppercase">
                       EXT. dawn
                     </p>
                     <p className="font-display italic text-[17px] text-mist-100 leading-snug mt-1">
                       The river Gran, among the Quadi
                     </p>
-                    <p className="text-[10px] font-mono text-ouro-300 mt-1.5">
-                      mood: hushed clarity
+                    <p className="text-[11px] font-mono text-ouro-300 mt-1.5">
+                      mood · hushed clarity
                     </p>
                   </div>
                 )}

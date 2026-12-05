@@ -16,9 +16,10 @@ import { useNav, usePrefs, useShallow, toast } from "../lib/store";
 import { ingestFile, verifyParsed, FORMATS } from "../lib/engine";
 import { refineStructure, aiConfigured } from "../lib/ai";
 import { importParsed } from "../lib/data";
+import { ARTWORK } from "../lib/artwork";
 import type { ParsedDoc } from "../lib/types";
 import { fmtBytes, uid, cx } from "../lib/utils";
-import { Button, Panel, Badge, Progress, Eyebrow, Dialog } from "../components/ui";
+import { Button, Panel, Progress, Eyebrow, Dialog } from "../components/ui";
 import type { IngestError } from "../lib/engine";
 
 const STAGES = [
@@ -64,6 +65,7 @@ export default function Upload() {
   );
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   /* First-use consent for AI import refinement — the only flow that can
      send a document's full imported text to the provider. The import that
      triggered the question resumes after the choice; declining keeps every
@@ -211,28 +213,50 @@ export default function Upload() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-      <Eyebrow className="mb-3">Intake desk</Eyebrow>
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div className="min-w-0">
-          <h1 className="font-display font-semibold text-3xl sm:text-4xl text-mist-100 leading-[1.05]">
-            Bring a <span className="italic text-gold-400">document</span>
-          </h1>
-          <p className="text-sm text-mist-500 mt-3 max-w-md leading-relaxed">
-            Drop a file on the desk; Lemniscate will parse, clean and shelf
-            it, all on this device.
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <Badge tone="muted">
-            <ShieldCheck className="w-3 h-3" />
-            on-device
-          </Badge>
-          <p className="text-xs text-mist-500">
-            Max{" "}
-            <span className="font-mono text-gold-400 tabular-nums">
-              {maxUploadMB} MB
+      <div className="panel rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[1.25fr_0.75fr]">
+        <div className="p-6 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="min-w-0">
+            <Eyebrow className="mb-3">Intake desk</Eyebrow>
+            <h1 className="font-display font-semibold text-3xl sm:text-4xl text-mist-100 leading-[1.05]">
+              Bring a <span className="italic text-gold-400">document</span>
+            </h1>
+            <p className="text-sm text-mist-500 mt-3 max-w-md leading-relaxed">
+              Drop a file on the desk; Lemniscate will parse, clean and shelf
+              it, all on this device.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-mist-500">
+            <span className="inline-flex items-center gap-1.5 text-mist-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-gold-500" />
+              On-device parsing
             </span>
-          </p>
+            <span className="text-mist-600">·</span>
+            <span>
+              Max{" "}
+              <span className="text-gold-400 tabular-nums">
+                {maxUploadMB} MB
+              </span>
+            </span>
+          </div>
+        </div>
+        <div className="hidden md:block relative min-h-[12rem] bg-ink-875 border-l border-ink-700 overflow-hidden">
+          {!imgFailed ? (
+            <img
+              src={ARTWORK.manuscriptFolio}
+              alt="Open archival parchment folio resting on a sunlit oak table"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div
+              className="w-full h-full"
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--color-ink-800), var(--color-ink-875))",
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -259,30 +283,13 @@ export default function Upload() {
           if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
         }}
         className={cx(
-          "relative mt-8 sm:mt-10 rounded-xl overflow-hidden cursor-pointer text-center px-5 sm:px-8 py-12 sm:py-16 outline-none transition-all duration-300 group",
+          "relative mt-8 sm:mt-10 rounded-xl overflow-hidden cursor-pointer text-center px-5 sm:px-8 py-12 sm:py-16 outline-none transition-colors duration-200 group",
           "border border-dashed",
           dragOver
-            ? "border-gold-600 bg-gold-500/10 scale-[1.005] shadow-glow-gold"
-            : "border-ink-600 bg-ink-850/50 hover:border-gold-700 hover:bg-ink-850/80",
+            ? "border-gold-500 bg-gold-500/8"
+            : "border-ink-600 bg-ink-850 hover:border-gold-500/80 hover:bg-ink-875",
         )}
       >
-        {/* layered ambience */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(640px 260px at 50% 0%, var(--acc-soft), transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(380px 200px at 50% 30%, var(--acc-soft), transparent 70%)",
-          }}
-        />
         <input
           ref={inputRef}
           type="file"
@@ -297,40 +304,30 @@ export default function Upload() {
         <div className="relative flex flex-col items-center">
           <div
             className={cx(
-              "relative inline-flex w-16 h-16 sm:w-20 sm:h-20 rounded-2xl items-center justify-center mb-5 transition-all duration-300",
+              "inline-flex w-14 h-14 sm:w-16 sm:h-16 rounded-xl items-center justify-center mb-5 transition-colors border",
               dragOver
-                ? "bg-gold-500/20 -translate-y-1 shadow-glow-gold"
-                : "bg-ink-800 border border-ink-600 group-hover:border-gold-700/60",
+                ? "bg-gold-500/15 border-gold-500 text-gold-400"
+                : "bg-ink-875 border-ink-700 text-mist-400 group-hover:border-gold-500/60 group-hover:text-gold-400",
             )}
           >
             {dragOver ? (
-              <ArrowUpRight className="w-8 h-8 text-gold-300" />
+              <ArrowUpRight className="w-7 h-7" />
             ) : (
-              <CloudArrowUp className="w-8 h-8 text-mist-400 group-hover:text-gold-300 transition-colors" />
-            )}
-            {dragOver && (
-              <span
-                className="absolute -inset-2 rounded-2xl border border-gold-500/40 animate-pulse-soft"
-                aria-hidden
-              />
+              <CloudArrowUp className="w-7 h-7" />
             )}
           </div>
-          <p className="relative font-display text-lg sm:text-xl text-mist-100 px-2">
+          <p className="font-display text-lg sm:text-xl text-mist-100 px-2">
             {dragOver
-              ? "Let go, the room will take it from here"
+              ? "Release to begin parsing on this device"
               : "Drop documents here, or click to browse"}
           </p>
-          <p className="relative text-xs sm:text-sm text-mist-500 mt-2 max-w-sm">
-            Validated by extension, MIME and content signature, not just
-            by name
+          <p className="text-xs sm:text-sm text-mist-500 mt-2 max-w-sm">
+            Validated by extension, MIME type, and file signature entirely in
+            your browser
           </p>
-          <div className="relative mt-6 flex flex-wrap justify-center gap-1.5">
-            {FORMATS.map((f) => (
-              <Badge key={f.type} tone="muted">
-                {f.label}
-              </Badge>
-            ))}
-          </div>
+          <p className="mt-5 font-mono text-[11px] tracking-[0.12em] uppercase text-mist-500">
+            {FORMATS.map((f) => f.label).join(" · ")}
+          </p>
         </div>
       </div>
 
@@ -383,23 +380,23 @@ export default function Upload() {
                 <li
                   key={s}
                   className={cx(
-                    "shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] font-body transition-colors",
+                    "shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap",
                     state === "done" &&
                       "bg-ok-500/10 border-ok-500/40 text-ok-400",
                     state === "now" &&
-                      "bg-ink-800 border-gold-500/60 text-gold-200",
+                      "bg-gold-500/10 border-gold-500/60 text-gold-300",
                     state === "todo" &&
-                      "bg-ink-875 border-ink-600/70 text-mist-600",
+                      "bg-ink-875 border-ink-700 text-mist-500",
                   )}
                 >
                   <span
                     className={cx(
-                      "w-4 h-4 rounded-full flex items-center justify-center text-[9px] shrink-0",
+                      "w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono shrink-0",
                       state === "done"
-                        ? "bg-ok-500/25 text-ok-400"
+                        ? "bg-ok-500/20 text-ok-400"
                         : state === "now"
-                          ? "bg-gold-500/20 text-gold-200"
-                          : "bg-ink-700 text-mist-600",
+                          ? "bg-gold-500/20 text-gold-300"
+                          : "bg-ink-800 text-mist-500",
                     )}
                   >
                     {state === "done" ? (
@@ -456,34 +453,20 @@ export default function Upload() {
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-baseline gap-2 flex-wrap">
                     <p className="text-sm text-mist-100 truncate font-medium">
                       {item.name}
                     </p>
-                    <span className="text-[11px] text-mist-600 tabular-nums">
+                    <span className="text-[11px] font-mono text-mist-500 tabular-nums">
                       {fmtBytes(item.size)}
+                      {item.result &&
+                        ` · ${item.result.sourceType.toUpperCase()} · quality ${item.result.quality.score} · ${item.passages} passages`}
+                      {item.refined && " · AI-structured"}
                     </span>
-                    {item.result && (
-                      <Badge tone="gold">{item.result.sourceType}</Badge>
-                    )}
-                    {item.result && (
-                      <Badge tone="muted">
-                        quality {item.result.quality.score}
-                      </Badge>
-                    )}
-                    {item.result && (
-                      <Badge tone="muted">{item.passages} passages</Badge>
-                    )}
-                    {item.refined && (
-                      <Badge tone="ouro">
-                        <FileText className="w-3 h-3" />
-                        AI-structured
-                      </Badge>
-                    )}
                   </div>
                   {item.stage === "working" && (
-                    <p className="text-xs text-gold-400/90 mt-1.5 flex items-center gap-1.5">
-                      <span className="w-1 h-1 rounded-full bg-gold-400 animate-pulse-soft" />
+                    <p className="text-xs text-gold-300 mt-1.5 flex items-center gap-1.5">
+                      <CircleNotch className="w-3.5 h-3.5 animate-spin shrink-0" />
                       {STAGES[Math.min(item.step, STAGES.length - 1)]}…
                     </p>
                   )}

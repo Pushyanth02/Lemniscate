@@ -70,6 +70,8 @@ export interface DocumentRow {
   favorite: boolean;
   tags: string[];
   collection: string | null;
+  /** Optional curated cover preset id ("preset:*") or client-resized JPEG data URL. */
+  coverImage?: string | null;
 }
 
 /** Chapter content of one document, stored separately from its metadata
@@ -273,9 +275,15 @@ export interface ReaderSettings {
   kbdHints: boolean;
 }
 
+export type AppColorMode = "light" | "dark" | "system";
+
 export interface Prefs {
   reader: ReaderSettings;
   accent: string;
+  /** App-wide surface polarity: "light" (Daylight Editorial default), "dark", or "system". */
+  colorMode: AppColorMode;
+  /** Desktop workspace sidebar collapsed state. */
+  sidebarCollapsed: boolean;
   maxUploadMB: number;
   /** active AI provider (see ./providers). Persisted — model choices are
    *  fine to persist; API keys are NOT, they stay in-memory only. */
@@ -312,6 +320,27 @@ export interface Prefs {
   aiRefineConsent: "ask" | "granted" | "declined";
   /** local profile — display name + monogram color, purely on this device */
   profile: { name: string; color: string };
+  /** Daily reading minutes & weekly books targets */
+  readingGoal: ReadingGoal;
+  /** User-created named collections for organizing the library */
+  collections: string[];
+  /** Custom reusable persona & temperature presets per companion */
+  companionPresets: CompanionPreset[];
+  /** Currently active preset id per companion (absent = default editorial persona) */
+  activePresetByBot: Partial<Record<BotId, string>>;
+}
+
+export interface ReadingGoal {
+  dailyMinutes: number;
+  weeklyBooks: number;
+}
+
+export interface CompanionPreset {
+  id: string;
+  bot: BotId;
+  name: string;
+  systemPrompt: string;
+  temperature: number;
 }
 
 export interface ChatMsg {

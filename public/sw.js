@@ -1,9 +1,8 @@
-/* Lemniscate offline shell — v2.
+/* Lemniscate offline shell — v3.
  *
- * v2: cache-generation bump so any client that ever cached the pre-v2
- * shell (including pre-remediation `/_next/` chunks) drops those caches
- * on activate and re-fetches the current build — see the release
- * checklist in AUDIT_REMEDIATION_REPORT.md §11.
+ * v3: cache-generation bump for the Daylight Editorial redesign and
+ * Next.js 16.5 security upgrade so returning clients drop stale chunks
+ * on activate and fetch the current build cleanly.
  * Goals, in priority order:
  *   1. Never serve stale reading data: documents, annotations, and every
  *      same-origin request stay network-first; the cache answers only when
@@ -19,7 +18,7 @@
  * Cross-origin traffic (the AI providers) is never intercepted; it passes
  * straight through to the browser, untouched.
  */
-const VERSION = "lemniscate-v2";
+const VERSION = "lemniscate-v3";
 
 /* Immutable, content-addressed or versioned assets: cache-first. */
 const IMMUTABLE = [

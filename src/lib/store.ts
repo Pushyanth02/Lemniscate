@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { Prefs, ReaderSettings, View, BotId } from "./types";
+import type {
+  Prefs,
+  ReaderSettings,
+  View,
+  BotId,
+  CompanionPreset,
+  ReadingGoal,
+} from "./types";
 import type { ProviderId } from "./providers";
 import { isAccentId } from "./accents";
 import { uid } from "./utils";
@@ -37,10 +44,10 @@ export { emptyModelsByProvider };
 export const defaultReader: ReaderSettings = {
   fontFamily: "literata",
   fontSize: 18,
-  lineHeight: 1.7,
+  lineHeight: 1.75,
   letterSpacing: 0,
   width: 68,
-  theme: "dark",
+  theme: "light",
   focusMode: false,
   accent: "gold",
   contrast: "normal",
@@ -49,9 +56,51 @@ export const defaultReader: ReaderSettings = {
   kbdHints: true,
 };
 
+export const DEFAULT_READING_GOAL: ReadingGoal = {
+  dailyMinutes: 25,
+  weeklyBooks: 1,
+};
+
+export const DEFAULT_COMPANION_PRESETS: CompanionPreset[] = [
+  {
+    id: "preset-luma-seminar",
+    bot: "luma",
+    name: "Close-Reading Tutor",
+    systemPrompt:
+      "Lead with precise textual evidence, trace subtext and recurring imagery, and end with one sharp question that deepens the reader's interpretation.",
+    temperature: 0.45,
+  },
+  {
+    id: "preset-luma-plain",
+    bot: "luma",
+    name: "Plain-English Explainer",
+    systemPrompt:
+      "Explain complex or archaic passages in clear, modern prose without losing nuance. Define rare terms briefly inline.",
+    temperature: 0.3,
+  },
+  {
+    id: "preset-ouro-exam",
+    bot: "ouro",
+    name: "Exam Prep Rigor",
+    systemPrompt:
+      "Prioritize testable definitions, cause-and-effect arguments, and nuanced distractors that challenge genuine comprehension.",
+    temperature: 0.3,
+  },
+  {
+    id: "preset-ankaa-lyrical",
+    bot: "ankaa",
+    name: "Lyrical Literary Prose",
+    systemPrompt:
+      "Write with tactile sensory detail, unhurried cadence, and subtle emotional restraint matching classic literary fiction.",
+    temperature: 0.85,
+  },
+];
+
 export const defaultPrefs: Prefs = {
   reader: defaultReader,
   accent: "gold",
+  colorMode: "light",
+  sidebarCollapsed: false,
   maxUploadMB: 25,
   provider: "openrouter",
   aiModelsByProvider: emptyModelsByProvider(),
@@ -66,6 +115,10 @@ export const defaultPrefs: Prefs = {
   aiRefine: true,
   aiRefineConsent: "ask",
   profile: { name: "", color: "gold" },
+  readingGoal: DEFAULT_READING_GOAL,
+  collections: ["Currently Reading", "Classics", "Research"],
+  companionPresets: DEFAULT_COMPANION_PRESETS,
+  activePresetByBot: {},
 };
 
 const VALID_READER_FONTS = new Set<string>([
@@ -211,10 +264,77 @@ export function sanitizePrefs(raw: unknown): Prefs {
   );
   // interface scale: only the five sanctioned steps survive a hand edit
   if (!UI_SCALES.includes(Number(merged.uiScale))) merged.uiScale = 1;
+  // colorMode: light (default), dark, or system
+  if (
+    merged.colorMode !== "light" &&
+    merged.colorMode !== "dark" &&
+    merged.colorMode !== "system"
+  ) {
+    merged.colorMode = "light";
+  }
+  merged.sidebarCollapsed = merged.sidebarCollapsed === true;
   // touch-target mode: coerce anything that isn't "large" to default
   if (merged.touchTargets !== "large") merged.touchTargets = "default";
   // link underlining is a pure boolean
   merged.underlineLinks = merged.underlineLinks === true;
+  // reading goals: clamp to sensible daily/weekly bounds
+  const rg = (p as { readingGoal?: Partial<ReadingGoal> }).readingGoal;
+  merged.readingGoal = {
+    dailyMinutes: Math.min(
+      360,
+      Math.max(5, Math.round(Number(rg?.dailyMinutes) || DEFAULT_READING_GOAL.dailyMinutes)),
+    ),
+    weeklyBooks: Math.min(
+      20,
+      Math.max(1, Math.round(Number(rg?.weeklyBooks) || DEFAULT_READING_GOAL.weeklyBooks)),
+    ),
+  };
+  // named collections: unique trimmed non-empty strings
+  if (Array.isArray(p.collections)) {
+    const clean = p.collections
+      .filter((c): c is string => typeof c === "string")
+      .map((c) => c.trim().slice(0, 48))
+      .filter((c) => c.length > 0);
+    merged.collections = Array.from(new Set(clean)).slice(0, 40);
+  } else {
+    merged.collections = [...defaultPrefs.collections];
+  }
+  // companion presets: validate shape and clamp temperature
+  if (Array.isArray(p.companionPresets)) {
+    merged.companionPresets = p.companionPresets
+      .filter(
+        (x): x is CompanionPreset =>
+          !!x &&
+          typeof x === "object" &&
+          typeof x.id === "string" &&
+          x.id.length > 0 &&
+          VALID_BOTS.has(x.bot) &&
+          typeof x.name === "string" &&
+          x.name.trim().length > 0 &&
+          typeof x.systemPrompt === "string",
+      )
+      .slice(0, 30)
+      .map((x) => ({
+        id: x.id.slice(0, 64),
+        bot: x.bot,
+        name: x.name.trim().slice(0, 64),
+        systemPrompt: x.systemPrompt.trim().slice(0, 1200),
+        temperature: Math.min(1.4, Math.max(0, Number(x.temperature) || 0.6)),
+      }));
+  } else {
+    merged.companionPresets = [...DEFAULT_COMPANION_PRESETS];
+  }
+  const activePresetRaw = p.activePresetByBot;
+  const activePresetOut: Partial<Record<BotId, string>> = {};
+  if (activePresetRaw && typeof activePresetRaw === "object") {
+    const validIds = new Set(merged.companionPresets.map((x) => x.id));
+    for (const [bot, id] of Object.entries(activePresetRaw)) {
+      if (VALID_BOTS.has(bot) && typeof id === "string" && validIds.has(id)) {
+        activePresetOut[bot as BotId] = id;
+      }
+    }
+  }
+  merged.activePresetByBot = activePresetOut;
   // the legacy flat shape is fully absorbed — never re-persist it
   delete (merged as { aiModels?: unknown }).aiModels;
   return merged;
@@ -259,6 +379,17 @@ export function getPrefs(): Prefs {
   return usePrefs.getState().prefs;
 }
 
+/** Resolve the currently active custom persona preset for a companion, or null for default. */
+export function getActivePreset(bot: BotId): CompanionPreset | null {
+  const prefs = usePrefs.getState().prefs;
+  const activeId = prefs.activePresetByBot[bot];
+  if (!activeId) return null;
+  return (
+    prefs.companionPresets.find((p) => p.id === activeId && p.bot === bot) ??
+    null
+  );
+}
+
 /* ---------------- navigation ---------------- */
 
 /* URL-backed navigation (static-export friendly hash routing).
@@ -295,8 +426,12 @@ interface NavState {
   /** A file selected on the Landing page, handed off to the Upload view
    *  for immediate processing. Cleared once the Upload view consumes it. */
   pendingFile: File | null;
+  /** Optional target paragraph index queued by Command Palette search jump. */
+  pendingChunk: number | null;
   go: (view: View, opts?: { docId?: string | null; sub?: string | null }) => void;
   openDoc: (id: string) => void;
+  openDocAt: (id: string, chunkIndex?: number | null) => void;
+  consumePendingChunk: () => number | null;
   back: () => void;
   setPendingFile: (file: File | null) => void;
 }
@@ -405,6 +540,7 @@ export const useNav = create<NavState>((set, get) => ({
   sub: initial.sub,
   stack: [],
   pendingFile: null,
+  pendingChunk: null,
   go: (view, opts) => {
     const s = get();
     const next = {
@@ -430,7 +566,24 @@ export const useNav = create<NavState>((set, get) => ({
       }
     }
   },
-  openDoc: (id) => get().go("reader", { docId: id }),
+  openDoc: (id) => {
+    set({ pendingChunk: null });
+    get().go("reader", { docId: id });
+  },
+  openDocAt: (id, chunkIndex) => {
+    set({
+      pendingChunk:
+        typeof chunkIndex === "number" && Number.isFinite(chunkIndex)
+          ? Math.max(0, Math.floor(chunkIndex))
+          : null,
+    });
+    get().go("reader", { docId: id });
+  },
+  consumePendingChunk: () => {
+    const c = get().pendingChunk;
+    if (c !== null) set({ pendingChunk: null });
+    return c;
+  },
   back: () => {
     const s = get();
     const prev = s.stack[s.stack.length - 1];
@@ -470,6 +623,7 @@ if (typeof window !== "undefined" && typeof addEventListener === "function") {
       docId: nav.docId,
       sub: nav.sub,
       pendingFile: null,
+      pendingChunk: null,
     });
   });
 }

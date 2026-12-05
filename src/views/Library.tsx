@@ -25,8 +25,13 @@ import {
   X,
   SlidersHorizontal,
   CaretDown,
+  FolderSimple,
+  ImageSquare,
+  Plus,
+  PencilSimple,
+  ArrowCounterClockwise,
 } from "@phosphor-icons/react";
-import { useNav } from "../lib/store";
+import { useNav, usePrefs, useShallow, toast } from "../lib/store";
 import {
   useDocuments,
   deleteDocument,
@@ -39,6 +44,7 @@ import {
 import { seedSampleBooks } from "../lib/seed";
 import { getUserId } from "../lib/db";
 import { runDeepAnalysis } from "../lib/ai";
+import { ARTWORK, COVER_PRESETS } from "../lib/artwork";
 import type { AnalysisJob, DeepAnalysis, DocumentRow } from "../lib/types";
 import {
   fmtBytes,
@@ -47,24 +53,22 @@ import {
   timeAgo,
   uid,
   download,
+  cx,
 } from "../lib/utils";
 import {
   Button,
   IconBtn,
   Panel,
   Progress,
-  ProgressRing,
-  Badge,
   Menu,
   Dialog,
   Select,
+  Input,
   EmptyState,
   Skeleton,
   Eyebrow,
 } from "../components/ui";
 import { CoverArt } from "../components/bits";
-import { toast } from "../lib/store";
-import { cx } from "../lib/utils";
 
 /* ---------------- thin gilt progress — the shelf's house bar ---------------- */
 
@@ -132,12 +136,24 @@ export default function Library() {
   }, [q, status, favOnly, collection, sort]);
   const [deleteTarget, setDeleteTarget] = useState<DocumentRow | null>(null);
   const [analyzeTarget, setAnalyzeTarget] = useState<DocumentRow | null>(null);
+  const [coverTarget, setCoverTarget] = useState<DocumentRow | null>(null);
+  const [moveTarget, setMoveTarget] = useState<DocumentRow | null>(null);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selIds, setSelIds] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const { savedCollections, setPrefs } = usePrefs(
+    useShallow((s) => ({
+      savedCollections: s.prefs.collections,
+      setPrefs: s.setPrefs,
+    })),
+  );
 
   const docs = useMemo(() => docsQ.data ?? [], [docsQ.data]);
 
@@ -210,12 +226,50 @@ export default function Library() {
       }
     }
   };
-  const collections = useMemo(
-    () => [
-      ...new Set(docs.map((d) => d.collection).filter((c): c is string => !!c)),
-    ],
-    [docs],
-  );
+  const collections = useMemo(() => {
+    const set = new Set<string>(savedCollections);
+    for (const d of docs) {
+      if (d.collection?.trim()) set.add(d.collection.trim());
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [savedCollections, docs]);
+
+  const ensureCollectionSaved = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (!savedCollections.includes(trimmed)) {
+      setPrefs({ collections: [...savedCollections, trimmed] });
+    }
+  };
+
+  const assignDocCollection = async (doc: DocumentRow, next: string | null) => {
+    const clean = next?.trim() || null;
+    if (clean) ensureCollectionSaved(clean);
+    await patchDocument(doc.id, { collection: clean });
+    toast(
+      "success",
+      clean
+        ? `Moved “${doc.title}” to ${clean}.`
+        : `Removed “${doc.title}” from its collection.`,
+    );
+  };
+
+  const bulkMoveCollection = async (next: string | null) => {
+    const clean = next?.trim() || null;
+    if (clean) ensureCollectionSaved(clean);
+    const ids = [...selIds];
+    for (const id of ids) {
+      await patchDocument(id, { collection: clean });
+    }
+    toast(
+      "success",
+      clean
+        ? `Moved ${ids.length} document${ids.length === 1 ? "" : "s"} to ${clean}.`
+        : `Cleared collection on ${ids.length} document${ids.length === 1 ? "" : "s"}.`,
+    );
+    setBulkMoveOpen(false);
+    exitSelect();
+  };
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -266,6 +320,16 @@ export default function Library() {
       label: d.favorite ? "Unfavorite" : "Favorite",
       icon: <Star className="w-4 h-4" />,
       onClick: () => void setFavorite(d.id, !d.favorite),
+    },
+    {
+      label: "Move to collection",
+      icon: <FolderSimple className="w-4 h-4" />,
+      onClick: () => setMoveTarget(d),
+    },
+    {
+      label: "Change cover",
+      icon: <ImageSquare className="w-4 h-4" />,
+      onClick: () => setCoverTarget(d),
     },
     {
       label: "Deep analysis",
@@ -324,22 +388,62 @@ export default function Library() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 pb-32">
-      {/* header */}
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div className="min-w-0">
-          <Eyebrow className="mb-2.5">The stacks</Eyebrow>
-          <h1 className="font-display font-semibold text-3xl sm:text-4xl text-mist-100">
-            Library
-          </h1>
-          <p className="text-sm text-mist-500 mt-2">
-            <span className="font-mono tabular-nums">{docs.length}</span>{" "}
-            document{docs.length === 1 ? "" : "s"} shelved on this device
-          </p>
+      {/* header plate */}
+      <div className="panel rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[1.35fr_0.65fr]">
+        <div className="p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div className="min-w-0">
+            <Eyebrow className="mb-2.5">The stacks</Eyebrow>
+            <h1 className="font-display font-semibold text-3xl sm:text-4xl text-mist-100">
+              Library
+            </h1>
+            <p className="text-sm text-mist-500 mt-2">
+              <span className="font-mono tabular-nums">{docs.length}</span>{" "}
+              document{docs.length === 1 ? "" : "s"} shelved on this device
+              {collections.length > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {collections.length}
+                  </span>{" "}
+                  collection{collections.length === 1 ? "" : "s"}
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button variant="gold" onClick={() => useNav.getState().go("upload")}>
+              <UploadSimple className="w-4 h-4" />
+              Import
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setCollectionsOpen(true)}
+            >
+              <FolderSimple className="w-4 h-4" />
+              Collections
+            </Button>
+          </div>
         </div>
-        <Button variant="gold" onClick={() => useNav.getState().go("upload")}>
-          <UploadSimple className="w-4 h-4" />
-          Import
-        </Button>
+        <div className="hidden md:block relative min-h-[11rem] bg-ink-875 border-l border-ink-700 overflow-hidden">
+          {!bannerImgFailed ? (
+            <img
+              src={ARTWORK.libraryShelf}
+              alt="Sunlit walnut bookshelf lined with clothbound editions"
+              referrerPolicy="no-referrer"
+              onError={() => setBannerImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div
+              className="w-full h-full"
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--color-ink-800), var(--color-ink-875))",
+              }}
+            />
+          )}
+        </div>
       </div>
 
       {/* filter rail — mobile */}
@@ -588,18 +692,19 @@ export default function Library() {
 
       {collections.length > 0 && (
         <div
-          className="hidden sm:flex flex-wrap items-center gap-2 mt-3"
+          className="hidden sm:flex flex-wrap items-center gap-1.5 mt-3"
           role="group"
           aria-label="Filter by collection"
         >
           <button
+            type="button"
             onClick={() => setCollection("all")}
             aria-pressed={collection === "all"}
             className={cx(
-              "px-3 py-1.5 rounded-full border bg-ink-750 text-xs font-body font-medium transition-colors",
+              "px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap",
               collection === "all"
-                ? "border-gold-600/60 text-gold-300"
-                : "border-ink-600/60 text-mist-400 hover:text-mist-200 hover:border-ink-500",
+                ? "border-gold-600/60 bg-gold-500/10 text-gold-300"
+                : "border-ink-700 bg-ink-850 text-mist-400 hover:text-mist-100 hover:border-ink-600",
             )}
           >
             All
@@ -607,13 +712,14 @@ export default function Library() {
           {collections.map((c) => (
             <button
               key={c}
+              type="button"
               onClick={() => setCollection(c)}
               aria-pressed={collection === c}
               className={cx(
-                "px-3 py-1.5 rounded-full border bg-ink-750 text-xs font-body font-medium transition-colors",
+                "px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap",
                 collection === c
-                  ? "border-gold-600/60 text-gold-300"
-                  : "border-ink-600/60 text-mist-400 hover:text-mist-200 hover:border-ink-500",
+                  ? "border-gold-600/60 bg-gold-500/10 text-gold-300"
+                  : "border-ink-700 bg-ink-850 text-mist-400 hover:text-mist-100 hover:border-ink-600",
               )}
             >
               {c}
@@ -652,10 +758,10 @@ export default function Library() {
                 <article
                   key={d.id}
                   className={cx(
-                    "group cursor-pointer rounded-xl border hover-lift",
+                    "group cursor-pointer rounded-xl border hover-lift bg-ink-850",
                     selected
-                      ? "border-gold-600/60 bg-gold-500/5"
-                      : "border-ink-700/60 bg-ink-850/50 hover:border-gold-700/60",
+                      ? "border-gold-500 bg-gold-500/5"
+                      : "border-ink-700 hover:border-ink-600",
                   )}
                   onClick={() => (selectMode ? toggleSel(d.id) : openDoc(d.id))}
                   role={selectMode ? "button" : undefined}
@@ -664,35 +770,24 @@ export default function Library() {
                   <div className="relative p-3">
                     <CoverArt
                       doc={d}
-                      className="aspect-[2/3] w-full shadow-lift transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-rotate-1 group-hover:scale-[1.015]"
+                      className="aspect-[2/3] w-full transition-transform duration-200 group-hover:-translate-y-0.5"
                     />
-                    {/* selection checkbox */}
                     {selectMode && (
                       <span
                         aria-hidden
                         className={cx(
-                          "absolute top-3.5 left-3.5 w-7 h-7 rounded-lg border flex items-center justify-center transition-all duration-150",
+                          "absolute top-4 left-4 w-7 h-7 rounded-lg border flex items-center justify-center transition-all duration-150",
                           selected
-                            ? "bg-gold-500 border-gold-400 text-ink-950 scale-100"
-                            : "bg-ink-950/70 border-mist-500/60 text-transparent scale-95 group-hover:scale-100",
+                            ? "bg-gold-500 border-gold-500 text-(--acc-ink)"
+                            : "bg-ink-900/85 border-ink-600 text-transparent",
                         )}
                       >
                         <Check className="w-4 h-4" />
                       </span>
                     )}
-                    {/* progress ring over the cover */}
-                    {!selectMode && (
-                      <div className="absolute -bottom-4 -right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                        <ProgressRing
-                          value={d.readingProgress}
-                          size={52}
-                          stroke={4.5}
-                          tone={d.readingProgress >= 99.5 ? "ok" : "gold"}
-                        />
-                      </div>
-                    )}
                     {!selectMode && (
                       <button
+                        type="button"
                         aria-label={
                           d.favorite
                             ? "Remove from favorites"
@@ -702,31 +797,25 @@ export default function Library() {
                           e.stopPropagation();
                           void setFavorite(d.id, !d.favorite);
                         }}
-                        className="absolute top-3.5 right-3.5 w-9 h-9 rounded-lg bg-ink-950/60 backdrop-blur-sm flex items-center justify-center transition-colors hover:bg-ink-950/85"
+                        className="absolute top-4 right-4 w-8 h-8 rounded-lg bg-[#1c1917]/65 backdrop-blur-sm flex items-center justify-center transition-colors hover:bg-[#1c1917]/85"
                       >
                         <Star
+                          weight={d.favorite ? "fill" : "regular"}
                           className={cx(
                             "w-4 h-4 transition-colors",
-                            d.favorite
-                              ? "fill-gold-400 text-gold-400"
-                              : "text-mist-300",
+                            d.favorite ? "text-[#e9c576]" : "text-[#f5f1e8]",
                           )}
                         />
                       </button>
                     )}
-                    <Badge
-                      tone="muted"
-                      className="absolute bottom-3.5 left-3.5 bg-ink-950/70 backdrop-blur-sm"
-                    >
-                      {d.sourceType}
-                    </Badge>
                   </div>
-                  <div className="px-3.5 pb-3.5 pt-1">
-                    <h2 className="font-display font-medium text-lg leading-snug text-mist-100 line-clamp-2 group-hover:text-gold-300 transition-colors">
+                  <div className="px-3.5 pb-3.5 pt-0.5">
+                    <h2 className="font-display font-medium text-[17px] leading-snug text-mist-100 line-clamp-2 group-hover:text-gold-400 transition-colors">
                       {d.title}
                     </h2>
                     <p className="font-body text-xs text-mist-500 mt-1 truncate">
                       {d.author}
+                      {d.collection ? ` · ${d.collection}` : ""}
                     </p>
                     <div className="mt-2.5 flex items-center gap-2.5">
                       <ThinProgress
@@ -739,8 +828,8 @@ export default function Library() {
                       </span>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-mist-600 truncate">
-                        {fmtWords(d.wordCount)} ·{" "}
+                      <span className="text-[11px] font-mono text-mist-500 truncate tabular-nums">
+                        {d.sourceType.toUpperCase()} · {fmtWords(d.wordCount)} ·{" "}
                         {timeAgo(d.lastReadAt ?? d.createdAt)}
                       </span>
                       {!selectMode && (
@@ -752,7 +841,7 @@ export default function Library() {
                             button={
                               <IconBtn
                                 label={`Actions for ${d.title}`}
-                                className="w-8 h-8"
+                                className="w-7 h-7"
                               >
                                 <DotsThree className="w-4 h-4" />
                               </IconBtn>
@@ -786,8 +875,8 @@ export default function Library() {
                       className={cx(
                         "w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all",
                         selected
-                          ? "bg-gold-500 border-gold-400 text-ink-950"
-                          : "border-ink-500 text-transparent",
+                          ? "bg-gold-500 border-gold-500 text-(--acc-ink)"
+                          : "border-ink-600 text-transparent",
                       )}
                     >
                       <Check className="w-3 h-3" />
@@ -800,24 +889,23 @@ export default function Library() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h2 className="font-display font-medium text-[15px] sm:text-base text-mist-100 truncate group-hover:text-gold-300 transition-colors">
+                      <h2 className="font-display font-medium text-[15px] sm:text-base text-mist-100 truncate group-hover:text-gold-400 transition-colors">
                         {d.title}
                       </h2>
                       {d.favorite && (
-                        <Star className="w-3.5 h-3.5 fill-gold-400 text-gold-400 shrink-0" />
+                        <Star
+                          weight="fill"
+                          className="w-3.5 h-3.5 text-gold-500 shrink-0"
+                        />
                       )}
                     </div>
-                    <p className="font-body text-xs text-mist-500 mt-0.5 truncate">
+                    <p className="font-body text-xs text-mist-500 mt-0.5 truncate tabular-nums">
                       {d.author}
-                      <span className="font-mono text-mist-600">
-                        {" "}· {d.chapterCount} ch · {fmtWords(d.wordCount)} ·{" "}
-                        {fmtBytes(d.byteSize)}
-                      </span>
+                      {d.collection ? ` · ${d.collection}` : ""} ·{" "}
+                      {d.sourceType.toUpperCase()} · {d.chapterCount} ch ·{" "}
+                      {fmtWords(d.wordCount)} · {fmtBytes(d.byteSize)}
                     </p>
                   </div>
-                  <Badge tone="muted" className="hidden sm:inline-flex">
-                    {d.sourceType}
-                  </Badge>
                   <div className="w-24 sm:w-32 hidden sm:flex items-center gap-2">
                     <ThinProgress
                       value={d.readingProgress}
@@ -934,11 +1022,11 @@ export default function Library() {
       {/* bulk-action bar */}
       {(selectMode || selIds.size > 0) && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-rise w-[min(94vw,640px)] px-2 safe-bottom">
-          <div className="panel-glass rounded-xl flex items-center gap-1.5 px-3 py-2.5 shadow-float border-gold-700/50">
+          <div className="bg-ink-850 border border-ink-700 rounded-xl flex items-center gap-1.5 px-3 py-2.5 shadow-float">
             <span className="text-xs font-mono text-gold-300 tabular-nums px-2 whitespace-nowrap">
               {selIds.size} selected
             </span>
-            <span className="w-px h-5 bg-ink-600" aria-hidden />
+            <span className="w-px h-5 bg-ink-700" aria-hidden />
             <div className="flex items-center gap-1 overflow-x-auto">
               <Button
                 size="sm"
@@ -957,6 +1045,15 @@ export default function Library() {
               >
                 <Star className="w-3.5 h-3.5" />
                 Unstar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={selIds.size === 0}
+                onClick={() => setBulkMoveOpen(true)}
+              >
+                <FolderSimple className="w-3.5 h-3.5" />
+                Collection
               </Button>
               <Button
                 size="sm"
@@ -1021,6 +1118,73 @@ export default function Library() {
           </Button>
         </div>
       </Dialog>
+      <CollectionsDialog
+        open={collectionsOpen}
+        onClose={() => setCollectionsOpen(false)}
+        collections={collections}
+        docs={docs}
+        onCreate={(name) => {
+          ensureCollectionSaved(name);
+          toast("success", `Created collection “${name.trim()}”.`);
+        }}
+        onRename={async (oldName, nextName) => {
+          const clean = nextName.trim();
+          if (!clean || clean === oldName) return;
+          const updated = [
+            ...new Set(
+              collections.map((c) => (c === oldName ? clean : c)),
+            ),
+          ];
+          setPrefs({ collections: updated });
+          for (const d of docs) {
+            if (d.collection === oldName) {
+              await patchDocument(d.id, { collection: clean });
+            }
+          }
+          if (collection === oldName) setCollection(clean);
+          toast("success", `Renamed “${oldName}” to “${clean}”.`);
+        }}
+        onDelete={async (name) => {
+          setPrefs({
+            collections: savedCollections.filter((c) => c !== name),
+          });
+          for (const d of docs) {
+            if (d.collection === name) {
+              await patchDocument(d.id, { collection: null });
+            }
+          }
+          if (collection === name) setCollection("all");
+          toast("info", `Removed collection “${name}”.`);
+        }}
+      />
+
+      <MoveCollectionDialog
+        open={!!moveTarget}
+        onClose={() => setMoveTarget(null)}
+        title={moveTarget ? `Move “${moveTarget.title}”` : ""}
+        current={moveTarget?.collection ?? null}
+        collections={collections}
+        onSelect={async (name) => {
+          if (!moveTarget) return;
+          const t = moveTarget;
+          setMoveTarget(null);
+          await assignDocCollection(t, name);
+        }}
+      />
+
+      <MoveCollectionDialog
+        open={bulkMoveOpen}
+        onClose={() => setBulkMoveOpen(false)}
+        title={`Move ${selIds.size} document${selIds.size === 1 ? "" : "s"}`}
+        current={null}
+        collections={collections}
+        onSelect={(name) => void bulkMoveCollection(name)}
+      />
+
+      <CoverPickerDialog
+        doc={coverTarget}
+        onClose={() => setCoverTarget(null)}
+      />
     </div>
   );
 }
@@ -1032,41 +1196,429 @@ export default function Library() {
  *  reading history that could be mistaken for another user's data. */
 function EmptyLibrary() {
   const [loading, setLoading] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   return (
-    <Panel className="p-6 sm:p-10">
-      <EmptyState
-        icon={<BookOpen className="w-6 h-6" />}
-        title="Nothing on the shelf yet"
-        body="Import a document and Lemniscate will turn it into a chapter-aware reading experience with companions, scenes and study tools. Everything stays on this device; nothing is shared."
-        action={
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button
-              variant="gold"
-              onClick={() => useNav.getState().go("upload")}
-            >
-              <UploadSimple className="w-4 h-4" />
-              Import a document
-            </Button>
-            <Button
-              variant="outline"
-              loading={loading}
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  await seedSampleBooks();
-                  toast("success", "Sample books added to your library.");
-                } finally {
-                  setLoading(false);
-                }
-              }}
-            >
-              <BookOpen className="w-4 h-4" />
-              Load sample books
-            </Button>
-          </div>
-        }
-      />
+    <Panel className="overflow-hidden">
+      <div className="relative h-44 sm:h-52 bg-ink-875 border-b border-ink-700 overflow-hidden">
+        {!imgFailed ? (
+          <img
+            src={ARTWORK.libraryShelf}
+            alt="Sunlit walnut bookshelf lined with clothbound editions"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div
+            className="w-full h-full"
+            style={{
+              background:
+                "linear-gradient(135deg, var(--color-ink-800), var(--color-ink-875))",
+            }}
+          />
+        )}
+      </div>
+      <div className="p-6 sm:p-10">
+        <EmptyState
+          icon={<BookOpen className="w-6 h-6" />}
+          title="Nothing on the shelf yet"
+          body="Import a document and Lemniscate will turn it into a chapter-aware reading experience with companions, scenes and study tools. Everything stays on this device; nothing is shared."
+          action={
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Button
+                variant="gold"
+                onClick={() => useNav.getState().go("upload")}
+              >
+                <UploadSimple className="w-4 h-4" />
+                Import a document
+              </Button>
+              <Button
+                variant="outline"
+                loading={loading}
+                onClick={async () => {
+                  setLoading(true);
+                  try {
+                    await seedSampleBooks();
+                    toast("success", "Sample books added to your library.");
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+              >
+                <BookOpen className="w-4 h-4" />
+                Load sample books
+              </Button>
+            </div>
+          }
+        />
+      </div>
     </Panel>
+  );
+}
+
+/* ---------------- collections manager & cover picker ---------------- */
+
+function CollectionsDialog({
+  open,
+  onClose,
+  collections,
+  docs,
+  onCreate,
+  onRename,
+  onDelete,
+}: {
+  open: boolean;
+  onClose: () => void;
+  collections: string[];
+  docs: DocumentRow[];
+  onCreate: (name: string) => void;
+  onRename: (oldName: string, nextName: string) => Promise<void>;
+  onDelete: (name: string) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editVal, setEditVal] = useState("");
+
+  const add = () => {
+    const name = draft.trim();
+    if (!name) return;
+    onCreate(name);
+    setDraft("");
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} title="Collections">
+      <div className="space-y-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+          className="flex gap-2"
+        >
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="New shelf (e.g. Philosophy, Essays…)"
+            aria-label="New collection name"
+          />
+          <Button type="submit" variant="gold" disabled={!draft.trim()}>
+            <Plus className="w-4 h-4" />
+            Add
+          </Button>
+        </form>
+
+        {collections.length === 0 ? (
+          <p className="text-xs text-mist-500 py-6 text-center">
+            No collections yet. Create a shelf above to group related books.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-700/70 rounded-xl border border-ink-700 bg-ink-875/60">
+            {collections.map((c) => {
+              const count = docs.filter((d) => d.collection === c).length;
+              const isEditing = editing === c;
+              return (
+                <li key={c} className="px-3.5 py-2.5 flex items-center gap-2.5">
+                  <FolderSimple className="w-4 h-4 text-gold-500 shrink-0" />
+                  {isEditing ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void onRename(c, editVal).then(() => setEditing(null));
+                      }}
+                      className="flex-1 flex items-center gap-2"
+                    >
+                      <Input
+                        value={editVal}
+                        onChange={(e) => setEditVal(e.target.value)}
+                        aria-label="Rename collection"
+                        autoFocus
+                      />
+                      <Button size="xs" variant="gold" type="submit">
+                        Save
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        type="button"
+                        onClick={() => setEditing(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="text-sm text-mist-100 flex-1 truncate">
+                        {c}
+                      </span>
+                      <span className="text-[11px] font-mono text-mist-500 tabular-nums">
+                        {count}
+                      </span>
+                      <IconBtn
+                        label={`Rename ${c}`}
+                        className="w-7 h-7"
+                        onClick={() => {
+                          setEditing(c);
+                          setEditVal(c);
+                        }}
+                      >
+                        <PencilSimple className="w-3.5 h-3.5" />
+                      </IconBtn>
+                      <IconBtn
+                        label={`Delete ${c}`}
+                        className="w-7 h-7 hover:text-danger-400!"
+                        onClick={() => void onDelete(c)}
+                      >
+                        <Trash className="w-3.5 h-3.5" />
+                      </IconBtn>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function MoveCollectionDialog({
+  open,
+  onClose,
+  title,
+  current,
+  collections,
+  onSelect,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  current: string | null;
+  collections: string[];
+  onSelect: (collection: string | null) => void;
+}) {
+  const [newName, setNewName] = useState("");
+  return (
+    <Dialog open={open} onClose={onClose} title={title}>
+      <div className="space-y-4">
+        <div className="space-y-1.5 max-h-60 overflow-y-auto">
+          <button
+            type="button"
+            onClick={() => onSelect(null)}
+            className={cx(
+              "w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm transition-colors text-left",
+              current === null
+                ? "border-gold-600/60 bg-gold-500/10 text-gold-300"
+                : "border-ink-700 bg-ink-875 text-mist-300 hover:border-ink-600",
+            )}
+          >
+            <span>No collection</span>
+            {current === null && <Check className="w-4 h-4" />}
+          </button>
+          {collections.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onSelect(c)}
+              className={cx(
+                "w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm transition-colors text-left",
+                current === c
+                  ? "border-gold-600/60 bg-gold-500/10 text-gold-300"
+                  : "border-ink-700 bg-ink-875 text-mist-200 hover:border-ink-600",
+              )}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <FolderSimple className="w-4 h-4 text-gold-500 shrink-0" />
+                <span className="truncate">{c}</span>
+              </span>
+              {current === c && <Check className="w-4 h-4 shrink-0" />}
+            </button>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newName.trim()) return;
+            const n = newName.trim();
+            setNewName("");
+            onSelect(n);
+          }}
+          className="pt-3 border-t border-ink-700 flex gap-2"
+        >
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Or create new collection…"
+            aria-label="Create and move to new collection"
+          />
+          <Button type="submit" variant="gold" disabled={!newName.trim()}>
+            <Plus className="w-4 h-4" />
+            Create
+          </Button>
+        </form>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Resize an uploaded image client-side into a crisp 360x480 JPEG data URL
+ *  so custom book covers stay tiny in IndexedDB and fast to paint. */
+function resizeCoverFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image file."));
+      img.onload = () => {
+        const maxW = 360;
+        const maxH = 480;
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas unavailable."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function CoverPickerDialog({
+  doc,
+  onClose,
+}: {
+  doc: DocumentRow | null;
+  onClose: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+
+  const applyCover = async (coverImage: string | null) => {
+    if (!doc) return;
+    setSaving(true);
+    try {
+      await patchDocument(doc.id, { coverImage });
+      toast(
+        "success",
+        coverImage ? `Updated cover for “${doc.title}”.` : `Reset cover to clothbound monogram.`,
+      );
+      onClose();
+    } catch {
+      toast("error", "Could not save custom cover.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onUpload = async (file: File | undefined) => {
+    if (!file || !doc) return;
+    setSaving(true);
+    try {
+      const dataUrl = await resizeCoverFile(file);
+      await applyCover(dataUrl);
+    } catch (e) {
+      toast("error", e instanceof Error ? e.message : "Could not process image.");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={!!doc}
+      onClose={onClose}
+      title={doc ? `Customize cover · ${doc.title}` : "Customize cover"}
+      wide
+    >
+      {doc && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+            <CoverArt doc={doc} className="w-28 aspect-[2/3] rounded-lg shrink-0" />
+            <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
+              <p className="text-sm text-mist-300 leading-relaxed">
+                Choose a curated fine-art plate below or upload your own cover
+                artwork. Uploaded images are resized locally and stored only on
+                this device.
+              </p>
+              <div className="flex flex-wrap justify-center sm:justify-start gap-2.5">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gold-600/60 bg-gold-500/10 text-gold-300 hover:bg-gold-500/15 text-xs font-medium cursor-pointer transition-colors">
+                  <UploadSimple className="w-3.5 h-3.5" />
+                  Upload image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={saving}
+                    onChange={(e) => {
+                      void onUpload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {doc.coverImage && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => void applyCover(null)}
+                  >
+                    <ArrowCounterClockwise className="w-3.5 h-3.5" />
+                    Reset to monogram
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-mist-500 mb-3">
+              Curated bookplates
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {COVER_PRESETS.map((p) => {
+                const active = doc.coverImage === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void applyCover(p.id)}
+                    className={cx(
+                      "group text-left rounded-lg overflow-hidden border transition-all focus-visible:outline-none",
+                      active
+                        ? "border-gold-500 ring-2 ring-gold-500/30"
+                        : "border-ink-700 hover:border-gold-500/60",
+                    )}
+                  >
+                    <div className="aspect-[2/3] bg-ink-875 overflow-hidden">
+                      <img
+                        src={p.src}
+                        alt={p.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <p className="px-2 py-1.5 text-[10px] font-medium text-mist-300 truncate bg-ink-850">
+                      {p.label}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -1299,7 +1851,7 @@ function AnalyzeDialog({
             <h3 className="text-xs font-body text-mist-500 mb-2">
               Criticism
             </h3>
-            <p className="text-sm text-mist-300 leading-relaxed font-literata border-l-2 border-gold-700 pl-4">
+            <p className="text-sm text-mist-300 leading-relaxed font-literata rounded-lg border border-ink-700 bg-ink-875/70 px-4 py-3">
               <Quotes className="w-4 h-4 text-gold-600 inline mr-1 -mt-1" />
               {result.criticism}
             </p>

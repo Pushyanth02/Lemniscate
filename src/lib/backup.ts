@@ -216,6 +216,22 @@ const OWNED = new Set<StoreName>(STORES.filter((s) => s !== "aiCache") as StoreN
 
 const rowBase = z.object({ id: z.string().min(1) }).passthrough();
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Recursively strip prototype-polluting keys from parsed untrusted JSON. */
+function stripUnsafeKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripUnsafeKeys);
+  if (value && typeof value === "object") {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (UNSAFE_KEYS.has(k)) continue;
+      clean[k] = stripUnsafeKeys(v);
+    }
+    return clean;
+  }
+  return value;
+}
+
 function isStoreName(v: unknown): v is StoreName {
   return typeof v === "string" && (STORES as readonly string[]).includes(v);
 }
@@ -232,11 +248,11 @@ export function parseBackup(text: string): ParsedBackup {
 
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = stripUnsafeKeys(JSON.parse(text));
   } catch {
     return { ok: false, error: "The file is not valid JSON." };
   }
-  if (!raw || typeof raw !== "object")
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
     return { ok: false, error: "The backup is not a valid Lemniscate export." };
   const obj = raw as Record<string, unknown>;
   if (obj.app !== "lemniscate")
@@ -376,17 +392,18 @@ export function parseBackup(text: string): ParsedBackup {
       for (const r of splitContent) if (!ids.has(String(r.id))) existing.push(r);
       rows.set("docContent", existing);
     }
-    // Content rows: strict validation.
-    const contents = rows.get("docContent");
-    if (contents) {
-      for (const c of contents) {
-        const check = contentRowSchema.safeParse(c);
-        if (!check.success)
-          return {
-            ok: false,
-            error: "A chapter-content row in the backup is malformed.",
-          };
-      }
+  }
+  // Content rows: always strictly validated, even in partial backups that
+  // carry docContent without a documents section.
+  const contents = rows.get("docContent");
+  if (contents) {
+    for (const c of contents) {
+      const check = contentRowSchema.safeParse(c);
+      if (!check.success)
+        return {
+          ok: false,
+          error: "A chapter-content row in the backup is malformed.",
+        };
     }
   }
 
