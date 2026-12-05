@@ -1,26 +1,12 @@
-/* Lemniscate offline shell — v3.
+/* Lemniscate offline shell — v4 (Lemniscate 2.0).
  *
- * v3: cache-generation bump for the Daylight Editorial redesign and
- * Next.js 16.5 security upgrade so returning clients drop stale chunks
- * on activate and fetch the current build cleanly.
- * Goals, in priority order:
- *   1. Never serve stale reading data: documents, annotations, and every
- *      same-origin request stay network-first; the cache answers only when
- *      the network is gone.
- *   2. Make the whole app work with the network gone: after one online
- *      visit, the shell, the hashed build assets, the self-hosted fonts,
- *      and the static art are all cached, so an offline reload renders
- *      fully (AI features fall back to the on-device LOA engines, which
- *      never needed the network).
- *   3. Stay invisible in development: HMR and dev requests always try the
- *      network first, exactly as before.
- *
- * Cross-origin traffic (the AI providers) is never intercepted; it passes
- * straight through to the browser, untouched.
+ * v4: cache-generation bump for Lemniscate 2.0, subpath-aware GitHub Pages
+ * support (resolves paths relative to service worker registration scope), and
+ * explicit bypass for authenticated /api/* Cloud SQL routes.
  */
-const VERSION = "lemniscate-v3";
+const VERSION = "lemniscate-v4";
 
-/* Immutable, content-addressed or versioned assets: cache-first. */
+/* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [
   /^\/_next\//,
   /^\/assets\//,
@@ -36,6 +22,20 @@ const IMMUTABLE = [
   /^\/sitemap\.xml$/,
   /^\/llms\.txt$/,
 ];
+
+function scopeRoot() {
+  const raw = new URL(self.registration.scope).pathname;
+  return raw.endsWith("/") ? raw : `${raw}/`;
+}
+
+function relativePath(pathname) {
+  const root = scopeRoot();
+  if (root === "/") return pathname;
+  const prefix = root.slice(0, -1);
+  if (pathname === prefix || pathname === root) return "/";
+  if (pathname.startsWith(root)) return pathname.slice(prefix.length);
+  return pathname;
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -59,10 +59,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const path = url.pathname;
+  const relPath = relativePath(url.pathname);
+
+  /* Never intercept authenticated Cloud SQL API endpoints. */
+  if (relPath.startsWith("/api/")) return;
 
   /* Immutable assets: cache-first, refresh on miss. */
-  if (IMMUTABLE.some((re) => re.test(path))) {
+  if (IMMUTABLE.some((re) => re.test(relPath))) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(VERSION);
@@ -76,23 +79,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Navigations (the single-page shell): network-first so dev and deploys
-   * always serve the freshest document; when offline, the last good shell
-   * answers. The shell is stored under "/" (the app's only real route). */
+  /* Navigations (the single-page shell): network-first with scope-aware fallback. */
   if (req.mode === "navigate") {
+    const shellUrl = scopeRoot();
     event.respondWith(
       (async () => {
         const cache = await caches.open(VERSION);
         try {
           const res = await fetch(req);
-          if (res && res.status === 200) cache.put("/", res.clone());
+          if (res && res.status === 200) cache.put(shellUrl, res.clone());
           return res;
         } catch {
-          const shell = (await cache.match("/")) || (await cache.match(req));
+          const shell =
+            (await cache.match(shellUrl)) || (await cache.match(req));
           if (shell) return shell;
           return new Response(
             "Lemniscate is offline and this page was never cached. Reconnect once, then reload.",
-            { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } },
+            {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            },
           );
         }
       })(),
@@ -100,8 +106,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Everything else same-origin GET (API reads, dev assets): network-first
-   * with a cache fallback; never proactively cached, so data is never stale. */
+  /* Everything else same-origin GET: network-first with cache fallback. */
   event.respondWith(
     (async () => {
       try {
