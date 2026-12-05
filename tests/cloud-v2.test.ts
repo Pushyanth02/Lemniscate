@@ -164,9 +164,15 @@ describe("Lemniscate v2.0 Cloud SQL Schema, Validation & GitHub Pages Readiness"
     expect(existsSync(resolve(ROOT, "security_spec.md"))).toBe(true);
 
     const vercelConfig = readFileSync(resolve(ROOT, "vercel.json"), "utf8");
+    const layoutSource = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
+    for (const target of [vercelConfig, layoutSource]) {
+      expect(target).toContain("firestore.googleapis.com");
+      expect(target).toContain("accounts.google.com");
+      expect(target).toContain("apis.google.com");
+      expect(target).toContain("ssl.gstatic.com");
+      expect(target).toContain("https://*.firebaseapp.com");
+    }
     expect(vercelConfig).toContain("same-origin-allow-popups");
-    expect(vercelConfig).toContain("firestore.googleapis.com");
-    expect(vercelConfig).toContain("accounts.google.com");
 
     const envExample = readFileSync(resolve(ROOT, ".env.example"), "utf8");
     expect(envExample).toContain("SQL_HOST=");

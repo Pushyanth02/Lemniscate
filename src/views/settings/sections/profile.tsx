@@ -33,8 +33,16 @@ export function ProfileSection({
   const { prefs, setPrefs } = usePrefs(
     useShallow((s) => ({ prefs: s.prefs, setPrefs: s.setPrefs })),
   );
-  const { user, signingIn, syncing, lastSyncedAt, signInWithGoogle, signOut, syncNow } =
-    useAuth();
+  const {
+    user,
+    signingIn,
+    syncing,
+    lastSyncedAt,
+    authError,
+    signInWithGoogle,
+    signOut,
+    syncNow,
+  } = useAuth();
   const [profileTick, setProfileTick] = useState(0);
   const { exporting, run } = useBackupExport();
   const others = listProfiles().filter(
@@ -98,18 +106,28 @@ export function ProfileSection({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="gold"
-              loading={signingIn}
-              onClick={() => void signInWithGoogle()}
-            >
-              <CloudArrowUp className="w-4 h-4" />
-              Sign in with Google
-            </Button>
-            <span className="text-xs text-mist-500">
-              Optional — your books stay private to your account.
-            </span>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="gold"
+                loading={signingIn}
+                onClick={() => void signInWithGoogle()}
+              >
+                <CloudArrowUp className="w-4 h-4" />
+                Sign in with Google
+              </Button>
+              <span className="text-xs text-mist-500">
+                Optional — your books stay private to your account.
+              </span>
+            </div>
+            {authError && (
+              <div className="rounded-lg border border-danger-500/40 bg-danger-500/10 px-3.5 py-2.5 flex items-start gap-2.5">
+                <Warning className="w-4 h-4 text-danger-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-mist-200 leading-relaxed">
+                  {authError}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </Panel>

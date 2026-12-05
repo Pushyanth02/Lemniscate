@@ -1,10 +1,9 @@
-/* Lemniscate offline shell — v4 (Lemniscate 2.0).
+/* Lemniscate offline shell — v5 (Lemniscate 2.0 Auth & CSP update).
  *
- * v4: cache-generation bump for Lemniscate 2.0, subpath-aware GitHub Pages
- * support (resolves paths relative to service worker registration scope), and
- * explicit bypass for authenticated /api/* Cloud SQL routes.
+ * v5: cache-generation bump to evict pre-fix CSP headers on returning
+ * browsers and ensure /api/* and /__/ auth paths always hit the network.
  */
-const VERSION = "lemniscate-v4";
+const VERSION = "lemniscate-v5";
 
 /* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [
@@ -61,8 +60,8 @@ self.addEventListener("fetch", (event) => {
 
   const relPath = relativePath(url.pathname);
 
-  /* Never intercept authenticated Cloud SQL API endpoints. */
-  if (relPath.startsWith("/api/")) return;
+  /* Never intercept authenticated Cloud SQL API or Firebase auth handler endpoints. */
+  if (relPath.startsWith("/api/") || relPath.startsWith("/__/")) return;
 
   /* Immutable assets: cache-first, refresh on miss. */
   if (IMMUTABLE.some((re) => re.test(relPath))) {

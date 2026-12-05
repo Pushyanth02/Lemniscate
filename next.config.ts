@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   /* Never ship browser source maps in production. */
   productionBrowserSourceMaps: false,
 
+  /* Keep native Node database and Firebase Admin packages external for Vercel serverless builds. */
+  serverExternalPackages: ["pg", "firebase-admin"],
+
   /* Allow local dev origins plus preview hosts so dev chunks/fonts aren't blocked. */
   allowedDevOrigins: [
     "localhost",

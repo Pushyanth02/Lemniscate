@@ -77,10 +77,14 @@ async function callCloudApi<T>(
         ...(init.headers as Record<string, string> | undefined),
       },
     });
+    if (res.status === 503) {
+      cloudSqlAvailable = false;
+      return null;
+    }
     if (res.status === 404 || res.status === 405) {
       const contentType = res.headers.get("content-type") ?? "";
       if (!contentType.includes("application/json")) {
-        // Static export host (e.g. GitHub Pages) has no Next.js API routes.
+        // Static export host has no Next.js API routes.
         cloudSqlAvailable = false;
         return null;
       }

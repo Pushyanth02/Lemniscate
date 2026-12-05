@@ -1,6 +1,10 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import * as schema from "./schema.ts";
+import * as schema from "./schema";
+
+export const isCloudSqlConfigured = Boolean(
+  process.env.SQL_HOST && process.env.SQL_DB_NAME && process.env.SQL_USER,
+);
 
 declare global {
   var _postgresPool: Pool | undefined;
