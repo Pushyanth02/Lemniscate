@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { deleteStorySchema, upsertStorySchema } from "../../../../lib/cloud-schemas";
-import { deleteUserStory, upsertUserStory } from "../../../../db/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +17,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { upsertUserStory } = await import("../../../../db/library");
     const saved = await upsertUserStory(user.uid, parsed.data);
     return NextResponse.json({ story: saved }, { status: 200 });
   } catch (err) {
@@ -46,6 +46,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const { deleteUserStory } = await import("../../../../db/library");
     await deleteUserStory(user.uid, parsed.data.id);
     return NextResponse.json({ deleted: true }, { status: 200 });
   } catch (err) {

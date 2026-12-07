@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { readingLogSchema } from "../../../../lib/cloud-schemas";
-import { upsertReadingLog } from "../../../../db/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +17,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { upsertReadingLog } = await import("../../../../db/library");
     const saved = await upsertReadingLog(
       user.uid,
       parsed.data.dateIso,

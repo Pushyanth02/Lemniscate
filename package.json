@@ -3,6 +3,9 @@
   "version": "2.0.0",
   "private": true,
   "description": "Lemniscate 2.0 — A local-first AI reading room with Cloud SQL & Firebase cloud library sync.",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "start": "next start -p 3000",

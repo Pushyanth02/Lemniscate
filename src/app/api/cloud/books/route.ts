@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { upsertBookSchema } from "../../../../lib/cloud-schemas";
-import { listUserBooks, upsertUserBook } from "../../../../db/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const user = await requireApiAuth(req);
+    const { listUserBooks } = await import("../../../../db/library");
     const rows = await listUserBooks(user.uid);
     return NextResponse.json({ books: rows }, { status: 200 });
   } catch (err) {
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { upsertUserBook } = await import("../../../../db/library");
     const saved = await upsertUserBook(user.uid, parsed.data);
     return NextResponse.json({ book: saved }, { status: 200 });
   } catch (err) {

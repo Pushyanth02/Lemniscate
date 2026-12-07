@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { deleteMarkSchema, upsertMarkSchema } from "../../../../lib/cloud-schemas";
-import {
-  deleteUserAnnotation,
-  deleteUserBookmark,
-  upsertUserAnnotation,
-  upsertUserBookmark,
-} from "../../../../db/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +17,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { upsertUserAnnotation, upsertUserBookmark } = await import(
+      "../../../../db/library"
+    );
     const mark = parsed.data;
     if (mark.kind === "bookmark") {
       const saved = await upsertUserBookmark(user.uid, {
@@ -83,6 +80,9 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const { deleteUserAnnotation, deleteUserBookmark } = await import(
+      "../../../../db/library"
+    );
     if (parsed.data.kind === "bookmark") {
       await deleteUserBookmark(user.uid, parsed.data.id);
     } else {

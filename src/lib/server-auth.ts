@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
+import { isCloudSqlConfigured } from "./cloud-env";
 import { getAdminAuth } from "./firebase-admin";
-import { isCloudSqlConfigured } from "../db";
-import { getOrCreateUser } from "../db/users";
 
 export interface AuthenticatedApiUser {
   uid: string;
@@ -23,8 +22,11 @@ export class ApiAuthError extends Error {
 export async function requireApiAuth(
   req: NextRequest,
 ): Promise<AuthenticatedApiUser> {
-  if (!isCloudSqlConfigured) {
-    throw new ApiAuthError("Cloud SQL is not configured in this environment", 503);
+  if (!isCloudSqlConfigured()) {
+    throw new ApiAuthError(
+      "Cloud SQL is not configured in this environment",
+      503,
+    );
   }
 
   const header = req.headers.get("authorization");
@@ -39,7 +41,8 @@ export async function requireApiAuth(
 
   let decoded;
   try {
-    decoded = await getAdminAuth().verifyIdToken(token);
+    const auth = await getAdminAuth();
+    decoded = await auth.verifyIdToken(token);
   } catch {
     throw new ApiAuthError("Invalid or expired authentication token", 401);
   }
@@ -58,6 +61,7 @@ export async function requireApiAuth(
   const photoUrl =
     typeof decoded.picture === "string" ? decoded.picture : null;
 
+  const { getOrCreateUser } = await import("../db/users");
   await getOrCreateUser(decoded.uid, email, displayName, photoUrl);
 
   return {

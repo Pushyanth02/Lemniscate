@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../../lib/server-auth";
 import { patchBookSchema, safeIdSchema } from "../../../../../lib/cloud-schemas";
-import {
-  deleteUserBook,
-  getUserBookWithChapters,
-  patchUserBook,
-} from "../../../../../db/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +16,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Invalid book id" }, { status: 400 });
     }
 
+    const { getUserBookWithChapters } = await import("../../../../../db/library");
     const book = await getUserBookWithChapters(user.uid, validId.data);
     if (!book) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
@@ -55,6 +51,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
+    const { patchUserBook } = await import("../../../../../db/library");
     const updated = await patchUserBook(user.uid, validId.data, parsed.data);
     if (!updated) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
@@ -80,6 +77,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Invalid book id" }, { status: 400 });
     }
 
+    const { deleteUserBook } = await import("../../../../../db/library");
     await deleteUserBook(user.uid, validId.data);
     return NextResponse.json({ deleted: true }, { status: 200 });
   } catch (err) {
