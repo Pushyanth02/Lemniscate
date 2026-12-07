@@ -1,4 +1,4 @@
-# CI for Lemniscate v2.1 — lint (including Firestore rules), typecheck,
+# CI for Lemniscate v2.1.1 — lint (including Firestore rules), typecheck,
 # unit & security tests (bun:test), PDF worker alignment, and Vercel/Next.js production build.
 
 name: CI

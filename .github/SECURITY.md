@@ -1,30 +1,42 @@
-# Security Policy — Lemniscate v2.1
+# Security Policy — Lemniscate v2.1.1
 
-Lemniscate v2.1 is a local-first reading room with optional private Google cloud
-sync. By default, your library lives strictly in your browser's IndexedDB. If
-you choose to sign in with Google, your books, chapters, bookmarks,
-annotations, drafts, and reading logs sync to owner-isolated cloud storage
-(Cloud Firestore and optional Cloud SQL PostgreSQL). AI companion requests
-always go directly from your browser to the provider you configure with your
-own API key (BYOK).
+Lemniscate v2.1.1 is a local-first reading room with optional private Google
+cloud sync. By default, your library lives strictly in your browser's
+IndexedDB. If you choose to sign in with Google, your books, chapters,
+bookmarks, annotations, drafts, and reading logs sync to owner-isolated cloud
+storage (Cloud Firestore and optional Cloud SQL PostgreSQL). AI companion
+requests always go directly from your browser to the provider you configure
+with your own API key (BYOK).
 
-## What this means for security
+## Security safeguards in v2.1.1
 
-- **API keys stay in browser memory only.** BYOK provider keys are never
-  written to `localStorage`, `IndexedDB`, cloud databases, or server logs, and
-  are cleared when the tab reloads or closes.
+- **BYOK AI keys stay in browser memory only.** Provider keys are never written
+  to `localStorage`, `IndexedDB`, cloud databases, or server logs, and are
+  cleared when the tab reloads or closes.
 - **Owner-isolated cloud sync.** Cloud API routes (`/api/cloud/*`) verify
   Firebase ID tokens server-side, require verified account emails, enforce
   transactional per-user ownership checks before writing books, marks, or
   stories, and fail closed with HTTP `401` / `403` / `503`. Firestore rules
   (`firestore.rules`) deny all access by default and strictly isolate every
   collection under `/users/{uid}`.
-- **Strict input validation.** Uploaded documents are validated via magic-byte
-  headers, synced cover images are restricted to built-in presets or base64
-  raster images, and persisted preferences are clamped to safe bounds.
-- **No tracking or ad telemetry.** Security headers (`vercel.json` and
-  `src/app/layout.tsx`) pin `Content-Security-Policy` to self, Firebase Auth,
-  Cloud Firestore, and the six supported AI providers.
+- **Strict input & visual metadata sanitization.** Uploaded documents are
+  validated via magic-byte headers and archive decompression limits, synced and
+  restored cover images are restricted to curated presets or base64 raster
+  images, cover gradients are allowlisted to safe CSS gradients/hex colors
+  (blocking `url()` or CSS injection), backup files strip prototype-polluting
+  keys, and persisted preferences are clamped to safe bounds.
+- **Firebase Web API key model & zero-code rotation.** Firebase web client
+  config (`firebase-applet-config.json`) contains a public browser project
+  identifier, not a private backend credential; data access is enforced by
+  `firestore.rules`, Authorized Domains, and Google Cloud Console API key
+  restrictions (HTTP referrers + Firebase APIs). Operators can override or
+  rotate the web key at any time using `NEXT_PUBLIC_FIREBASE_*` environment
+  variables without modifying source code.
+- **Defense-in-depth HTTP headers.** Both `vercel.json` and `next.config.ts`
+  send `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
+  `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy`,
+  and `Cache-Control: no-store` on `/api/*`. Production CSP pins network access
+  to self, Firebase Auth, Cloud Firestore, and the six supported AI providers.
 
 ## Reporting a vulnerability
 
@@ -43,7 +55,7 @@ Do **not** open a public issue for security reports.
 ## Scope
 
 - The application code in this repository (`src/`, `firestore.rules`,
-  `public/sw.js`, `vercel.json`, and Next.js configuration).
+  `public/sw.js`, `vercel.json`, and `next.config.ts`).
 - Deployment behavior on Vercel (CSP/COOP headers, HTTPS, `/api/cloud/*`
   authentication and isolation).
 

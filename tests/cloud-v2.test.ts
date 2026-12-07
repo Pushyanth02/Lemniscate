@@ -22,7 +22,7 @@ import {
 
 const ROOT = resolve(import.meta.dir, "..");
 
-describe("Lemniscate v2.1 Cloud SQL Schema, Validation & Vercel Readiness", () => {
+describe("Lemniscate v2.1.1 Cloud SQL Schema, Validation & Vercel Readiness", () => {
   test("Drizzle schema defines all 7 required PostgreSQL tables", () => {
     expect(users).toBeDefined();
     expect(books).toBeDefined();
@@ -142,15 +142,17 @@ describe("Lemniscate v2.1 Cloud SQL Schema, Validation & Vercel Readiness", () =
     expect(readingLogSchema.safeParse({ dateIso: "bad-date", seconds: 900 }).success).toBe(false);
   });
 
-  test("package.json is upgraded to v2.1.0 with start and db:push scripts", () => {
+  test("package.json is upgraded to v2.1.1 with start, db:push scripts, and grpc override", () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
       version: string;
       scripts: Record<string, string>;
+      overrides?: Record<string, string>;
     };
-    expect(pkg.version).toBe("2.1.0");
+    expect(pkg.version).toBe("2.1.1");
     expect(pkg.scripts.start).toBeDefined();
     expect(pkg.scripts["db:push"]).toBeDefined();
     expect(pkg.scripts["build:pages"]).toBeUndefined();
+    expect(pkg.overrides?.["@grpc/grpc-js"]).toBeDefined();
   });
 
   test("Vercel configuration, CI workflow, security rules, and env example are properly configured", () => {
@@ -177,6 +179,7 @@ describe("Lemniscate v2.1 Cloud SQL Schema, Validation & Vercel Readiness", () =
     const envExample = readFileSync(resolve(ROOT, ".env.example"), "utf8");
     expect(envExample).toContain("SQL_HOST=");
     expect(envExample).toContain("SQL_USER=");
+    expect(envExample).toContain("NEXT_PUBLIC_FIREBASE_API_KEY=");
     expect(envExample).not.toContain("DATABASE_URL");
     expect(envExample).not.toContain("GITHUB_PAGES");
   });

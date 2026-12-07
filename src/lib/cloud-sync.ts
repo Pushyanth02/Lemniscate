@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
 import { getUserId, idbAllByIndex, idbGet, idbPut } from "./db";
+import { isSafeCoverImageValue, sanitizeCoverGradient } from "./utils";
 import type {
   AnnotationColor,
   AnnotationRow,
@@ -193,7 +194,7 @@ async function upsertFirestoreBook(
     byteSize: Math.max(0, Math.min(500_000_000, Math.round(book.byteSize))),
     status: book.status,
     language: clampStr(book.language || "en", 24),
-    coverGradient: clampStr(book.coverGradient, 320),
+    coverGradient: clampStr(sanitizeCoverGradient(book.coverGradient), 320),
     ...(coverPreset ? { coverPreset } : {}),
     ...(book.summary ? { summary: clampStr(book.summary, 20_000) } : {}),
     chapterCount: Math.max(0, Math.min(5_000, Math.round(book.chapterCount))),
@@ -570,8 +571,10 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           warnings: remote.warnings ?? [],
           summary: remote.summary,
           language: remote.language,
-          coverGradient: remote.coverGradient,
-          coverImage: remote.coverImage,
+          coverGradient: sanitizeCoverGradient(remote.coverGradient),
+          coverImage: isSafeCoverImageValue(remote.coverImage)
+            ? remote.coverImage
+            : null,
           chapterCount: remote.chapterCount,
           wordCount: remote.wordCount,
           charCount: remote.charCount,
@@ -721,11 +724,10 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           warnings: [],
           summary: typeof d.summary === "string" ? d.summary : null,
           language: String(d.language ?? "en"),
-          coverGradient: String(d.coverGradient ?? ""),
-          coverImage:
-            typeof d.coverPreset === "string"
-              ? d.coverPreset
-              : local?.coverImage ?? null,
+          coverGradient: sanitizeCoverGradient(d.coverGradient),
+          coverImage: isSafeCoverImageValue(d.coverPreset)
+            ? d.coverPreset
+            : local?.coverImage ?? null,
           chapterCount: Number(d.chapterCount ?? chapters.length),
           wordCount: Number(d.wordCount ?? 0),
           charCount: Number(d.charCount ?? 0),

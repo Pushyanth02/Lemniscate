@@ -1,431 +1,315 @@
 <div align="center">
 
-<img src="./public/logo.svg" alt="Lemniscate Logo" width="420" />
+<a href="https://lemniscate02.vercel.app">
+  <img src="./public/readme-hero.svg" alt="Lemniscate v2.1.1 — Local-First AI Reading Room" width="100%" />
+</a>
 
-### A local-first AI reading room with optional Cloud SQL & Firebase cloud sync.
+<br />
 
-[![Version](https://img.shields.io/badge/Version-2.1.0-d9ad52?style=flat-square)](#releases)
-[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict%20Mode-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Next.js 16](https://img.shields.io/badge/Next.js-16.x-000000?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4%20%40theme-38bdf8?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
-[![Cloud Sync](https://img.shields.io/badge/Cloud-Cloud%20SQL%20%2B%20Firebase-d9ad52?style=flat-square)](#deployment)
-[![Zero Proxy](https://img.shields.io/badge/AI%20Architecture-Direct%20BYOK-6d84e8?style=flat-square)](https://openrouter.ai/)
+[![Live App](https://img.shields.io/badge/Live%20Reading%20Room-lemniscate02.vercel.app-c9a24b?style=for-the-badge&logo=vercel&logoColor=0d1210)](https://lemniscate02.vercel.app)
+[![Version](https://img.shields.io/badge/Version-2.1.1-17221d?style=for-the-badge&labelColor=c9a24b&color=17221d)](#releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Pushyanth02/Lemniscate/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=efeae0)](https://github.com/Pushyanth02/Lemniscate/actions/workflows/ci.yml)
+
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.5-0d1210?style=flat-square&logo=next.js&logoColor=efeae0)](https://nextjs.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4%20%40theme-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Cloud Sync](https://img.shields.io/badge/Sync-Cloud%20SQL%20%2B%20Firestore-c9a24b?style=flat-square&logo=firebase&logoColor=0d1210)](#deployment)
+[![Zero Proxy BYOK](https://img.shields.io/badge/AI-Direct%20BYOK%20%2B%20Offline%20Anchor-55917e?style=flat-square)](#zero-proxy-ai--security-model)
+[![Security Hardened](https://img.shields.io/badge/Security-v2.1.1%20Hardened-6cbb81?style=flat-square)](#security-hardening-v211)
+
+<p align="center">
+  <a href="#overview">Overview</a> •
+  <a href="#the-three-companions">Companions</a> •
+  <a href="#system-pipeline">Architecture</a> •
+  <a href="#zero-proxy-ai--security-model">Security</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#deployment">Deployment</a> •
+  <a href="#releases">Releases</a>
+</p>
 
 </div>
 
----
-
-## ✦ Table of Contents
-
-- [Overview](#-overview)
-- [Core Architecture & Philosophy](#-core-architecture--philosophy)
-- [System Pipeline](#-system-pipeline)
-- [The Three Companions](#-the-three-companions)
-- [Cinematic Reader & Typography](#-cinematic-reader--typography)
-- [Document Ingestion & Magic Bytes](#-document-ingestion--magic-bytes)
-- [Zero-Proxy AI & Security Model](#-zero-proxy-ai--security-model)
-- [Design System ("Cloth & Gilt")](#-design-system-cloth--gilt)
-- [Keyboard Shortcuts](#-keyboard-shortcuts)
-- [Quick Start](#-quick-start)
-- [Scripts & Tooling](#-scripts--tooling)
-- [Development Environment](#-development-environment)
-- [Deployment](#-deployment)
-- [Releases](#-releases)
-- [License](#-license)
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Overview
 
-**Lemniscate** transforms static books, papers, slides, and stories into chapter-aware, interactive reading rooms. Built from first principles as a **local-first** engine, your library, reading positions, highlights, and study sets live strictly within your browser's IndexedDB storage.
+**Lemniscate** turns PDFs, EPUBs, DOCX manuscripts, slide decks, Markdown, HTML, and plain text into a calm, chapter-aware reading room designed for sustained focus. Built from first principles as a **local-first** engine, your library, reading positions, highlights, annotations, and study sets live immediately in your browser's `IndexedDB` — zero sign-up wall, zero tracking, instant offline boot.
 
-When connected to an API key, three dedicated AI companions operate directly in the margins — answering questions, crafting seminar-grade study sets, and generating long-form writing desks. The online layer routes intelligently: question-relevant context is assembled by BM25 passage retrieval rather than blind text slices, structured outputs self-repair once before falling back, sampling temperature adapts to the task (literary generation runs hot, JSON extraction cold), and an adaptive health loop reorders model fallback chains from your own observed success/latency history. When offline or without an API key, the built-in **Anchor** engine executes grounded NLP entirely on-device — true TextRank summarization (sentence-graph PageRank + MMR redundancy control), BM25 passage retrieval with quoted evidence for offline Q&A, YAKE-inspired keyword extraction with bigram motif detection, morphological stemming, word-boundary mood classification and fully deterministic quiz generation — ensuring uninterrupted reading flow with zero network calls.
+When you choose to sign in with Google, Lemniscate mirrors your library privately across devices using **owner-isolated Cloud Firestore** and optional **Cloud SQL for PostgreSQL** (`/api/cloud/*`). When you add a session-scoped API key, three specialized AI companions work right in the margins via direct browser-to-provider HTTPS (**OpenRouter, Gemini, Grok, Groq, Mistral, Cerebras**). When offline or without a key, the built-in **Anchor** NLP engine takes over transparently with TextRank summarization, BM25 cited passage retrieval, YAKE keyword motifs, and deterministic cloze quizzes.
 
----
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Local-First & Sovereign</h3>
+      Instant offline reading in <code>IndexedDB</code> with scoped JSON backup/restore (<code>full</code>, <code>library</code>, <code>prefs</code>) and optional private Google cloud sync across devices.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Editorial Typography</h3>
+      Eight curated serif stacks (Literata, EB Garamond, Spectral, Source Serif 4, Bookerly, Georgia, Baskerville, Palatino), three lighting scopes, read-aloud audio sync, and Scene Mode.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Security-Hardened</h3>
+      Magic-byte file verification, archive decompression limits, allowlisted cover images &amp; CSS gradients, server-verified Firebase tokens, and memory-only BYOK keys.
+    </td>
+  </tr>
+</table>
 
-## ✦ Core Architecture & Philosophy
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
-```
-  ┌─────────────────────────────────────────────────────────────┐
-  │                    LOCAL-FIRST BROWSER RUNTIME              │
-  ├───────────────┬───────────────────────────────┬─────────────┤
-  │ Ingestion     │ Client-Side Parsers (pdf.js,  │ Magic Byte  │
-  │ Engine        │ JSZip for EPUB/DOCX/PPTX)     │ Validation  │
-  ├───────────────┼───────────────────────────────┼─────────────┤
-  │ Persistence   │ IndexedDB (lemniscate)       │ Optional    │
-  │ Vault         │ + Cloud SQL & Firestore Sync │ Google Auth │
-  ├───────────────┼───────────────────────────────┼─────────────┤
-  │ Orchestration │ Meridian (Free Model Router)  │ Anchor (100%│
-  │ Layer         │ Direct Browser → Provider     │ Offline NLP)│
-  ├───────────────┼───────────────────────────────┼─────────────┤
-  │ Reader        │ 8 Editorial Font Stacks       │ Scene Atlas,│
-  │ Runtime       │ 3 Lighting Scopes, Bookmarks  │ Read-Aloud  │
-  └───────────────┴───────────────────────────────┴─────────────┘
-```
+## ✦ The Three Companions
 
-1. **Local-First & Sovereign**: Everything works offline in your browser by default. Signing in with Google optionally syncs your books, chapters, bookmarks, highlights, drafts, and reading logs privately to Cloud SQL PostgreSQL and Cloud Firestore. AI calls only happen when you invoke a companion with a session key — and import refinement asks for explicit consent before sending text.
-2. **Zero-Proxy BYOK**: No backend server proxies or middleman servers. The browser communicates directly with whichever provider you connected in Settings (OpenRouter, Gemini, Grok, Groq, Mistral or Cerebras) using a session-scoped in-memory API key.
-3. **Graceful Offline Degradation**: If network drops or no key is provided, the **Anchor** engine seamlessly fulfills companion interactions via extractive algorithms.
-4. **Clean Layered Separation**:
-   $$\text{Input} \longrightarrow \text{Ingestion Pipeline} \longrightarrow \text{Structured Data} \longrightarrow \text{Runtime Engine} \longrightarrow \text{UI}$$
+<p align="center">
+  <img src="./public/readme-companions.svg" alt="Luma, Ouro, and Ankaa AI Companions" width="100%" />
+</p>
 
----
+| Companion | Archetype | Online Mode (Meridian BYOK) | Offline Mode (Anchor Engine) |
+| :--- | :--- | :--- | :--- |
+| **Luma** | *Marginalia Conversationalist* | Token-by-token SSE streaming, BM25 chapter citations, quote extraction, side-by-side **Compare** mode | Extractive BM25 passage retrieval with scored inline evidence |
+| **Ouro** | *Seminar & Study Architect* | Zod-validated executive summaries, themes, character rosters, vocabulary, quizzes, **SM-2 flashcards**, and Markdown export (7-day content-hash cache) | TextRank sentence-graph summaries, YAKE bigram motifs, cloze quizzes & flashcards |
+| **Ankaa** | *Writing & Synthesis Desk* | Long-form essays, chapters, lore, and critiques (~2,500 words) via an **async background job queue** with live word counts & recovery | Multi-pass heuristic synthesis grounded in source chapters |
+
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ System Pipeline
 
 ```mermaid
 graph TD
-    A[File Input: PDF / EPUB / DOCX / PPTX / MD / HTML / TXT] --> B[Magic Byte & Header Verifier]
+    A[Document Input: PDF / EPUB / DOCX / PPTX / MD / HTML / TXT] --> B[Magic-Byte & Archive Budget Verifier]
     B --> C{Format Adapter}
-    C -->|PDF| D1[pdf.js Font-Heuristic Parser]
+    C -->|PDF| D1[pdf.js Worker-Isolated Parser]
     C -->|EPUB / DOCX / PPTX| D2[JSZip Container & XML Extractor]
     C -->|MD / HTML / TXT| D3[DOM & Gutenberg Sanitizer]
-    D1 & D2 & D3 --> E[Chapter Segmenter & Scoring Engine]
-    E --> F[(IndexedDB Storage Vault)]
+    D1 & D2 & D3 --> E[Chapter Segmenter & Quality Scorer]
+    E --> F[(IndexedDB Local Vault)]
 
+    F <-->|Optional Google Sign-In| S[(Cloud SQL PostgreSQL + Cloud Firestore)]
     F --> G[Reader Runtime Engine]
-    G --> H[8 Typography Stacks & Scoped Lighting]
-    G --> I[Global ⌘K Spotlight & Scene Mode]
+    G --> H[8 Serif Stacks · 3 Scopes · Read-Aloud]
+    G --> I[⌘K Universal Spotlight & Scene Atlas]
 
     F --> J{AI Orchestrator}
-    J -->|Online BYOK| K[Meridian Dynamic Model Router]
+    J -->|Direct BYOK| K[Meridian Dynamic Model Router]
     J -->|Offline / No Key| L[Anchor Extractive NLP Engine]
 
-    K & L --> M1[Luma: Conversational Margin Stream]
-    K & L --> M2[Ouro: Zod-Validated Seminar Sets]
-    K & L --> M3[Ankaa: Async Long-Form Writing Queue]
+    K & L --> M1[Luma: Cited Margin Stream]
+    K & L --> M2[Ouro: Study Sets & SM-2 Cards]
+    K & L --> M3[Ankaa: Async Writing Queue]
 ```
 
----
+### Core Layers
 
-## ✦ The Three Companions
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│                  LEMNISCATE v2.1.1 BROWSER RUNTIME                   │
+├────────────────┬─────────────────────────────────┬───────────────────┤
+│ Ingestion      │ pdf.js worker + JSZip XML       │ Magic-Byte & Zip  │
+│ Engine         │ (EPUB, DOCX, PPTX, MD, HTML)    │ Bomb Protection   │
+├────────────────┼─────────────────────────────────┼───────────────────┤
+│ Local & Cloud  │ IndexedDB (lemniscate)          │ Owner-Isolated    │
+│ Vault          │ + Cloud SQL & Firestore Sync    │ Firebase Auth     │
+├────────────────┼─────────────────────────────────┼───────────────────┤
+│ Orchestration  │ Meridian (6-Provider BYOK)      │ Anchor (100%      │
+│ Layer          │ Adaptive Health & Self-Repair   │ Offline NLP)      │
+├────────────────┼─────────────────────────────────┼───────────────────┤
+│ Reader         │ 8 Editorial Serif Stacks        │ Read-Aloud Audio, │
+│ Runtime        │ Cloth · Vellum · Parchment      │ Scene Atlas, ⌘K   │
+└────────────────┴─────────────────────────────────┴───────────────────┘
+```
 
-Lemniscate introduces three specialized companions operating alongside your reading flow:
-
-| Companion | Archetype                      | Capabilities                                                                                                                                                                                                                            | Offline Mode (Anchor)                                                                           |
-| :-------- | :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
-| **Luma**  | _Marginalia Conversationalist_ | Token-by-token SSE streaming, contextual chapter citations, quote extraction, conversational depth, markdown-lite rendering.                                                                                                            | Extractive text search with heuristic sentence scoring and quotation ranking.                   |
-| **Ouro**  | _Seminar & Study Architect_    | Generates comprehensive study sets: Executive summaries, thematic breakdowns, character rosters, vocabulary, sourced quizzes, flashcards, and essay prompts. Validated with strict **Zod schemas** and cached 7 days per document hash. | Deterministic extraction of key vocabulary, structural summaries, and passage-level flashcards. |
-| **Ankaa** | _Writing & Synthesis Desk_     | Drafts long-form essays, critiques, and creative extensions (~2,500 words online / ~1,800 words offline). Managed via an **asynchronous background job queue** with live word counts, step trackers, and crash recovery.                | Multi-pass heuristic expansion synthesizing chapter segments into structured drafts.            |
-
----
-
-## ✦ Cinematic Reader & Typography
-
-The reader interface is designed to disappear, leaving only the narrative.
-
-### Typography Stacks
-
-Research-backed typography engineered specifically for sustained long-form reading:
-
-- **Literata**: Modern digital book face designed for Google Play Books.
-- **EB Garamond**: Classic Renaissance elegance with true book proportions.
-- **Spectral**: Crisp, contemporary editorial serif created for screen legibility.
-- **Source Serif 4**: Adobe's open-source editorial workhorse.
-- **Georgia**: High-contrast, robust system serif.
-- **Bookerly**: Amazon Kindle's purpose-built reading face.
-- **Baskerville**: High-contrast transitional serif with classical weight.
-- **Palatino**: Hermann Zapf's humanist Renaissance masterpiece.
-
-### Lighting & Contrast Scopes
-
-- **Obsidian Dark**: Warm near-black backgrounds (`#08070a` to `#15131b`) with amber undertones.
-- **Vellum Light**: Soft, low-glare parchment surface (`#f7f4ed`) tailored for daylight.
-- **Parchment Sepia**: Warm nostalgic paper tone (`#f0e3c9`) with earthen contrast.
-- **High-Contrast Toggle**: Intensifies text contrast across all three lighting scopes.
-
-### Reading Controls
-
-- **Cinematic Scene Mode (`s`)**: Isolates dialogue and action into focused theatrical beats.
-- **In-Document Search (`/`)**: Instant client-side fuzzy search across all chapters.
-- **Text Controls**: Granular adjustments for font size, line height, paragraph spacing, measure width, and decorative drop-caps.
-- **Bookmarks & Annotations (`b`)**: Multi-colored highlights, margin notes, and instant review trays.
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Document Ingestion & Magic Bytes
 
-To ensure safety and reliability, Lemniscate validates all uploaded files using **magic bytes** rather than trusting client-reported MIME types:
+Lemniscate verifies binary headers and enforces archive decompression budgets (`80 MB` per entry, `100 MB` total) instead of trusting file extensions or MIME strings:
 
-| Format         | Magic Bytes / Header                            | Ingestion Adapter                  | Output Structure                                             |
-| :------------- | :---------------------------------------------- | :--------------------------------- | :----------------------------------------------------------- |
-| **PDF**        | `%PDF-` (`0x25 0x50 0x44 0x46 0x2D`)            | `pdfjs-dist` (Worker-isolated)     | Font-size heuristic chapters & structural sections           |
-| **EPUB**       | `PK\x03\x04` (`mimetype: application/epub+zip`) | `JSZip` Container & OPF Spine Walk | Ordered spine items transformed into native chapters         |
-| **DOCX**       | `PK\x03\x04` (`word/document.xml`)              | `JSZip` XML Parser                 | Heading-style mapped chapters and paragraph preservation     |
-| **PPTX**       | `PK\x03\x04` (`ppt/presentation.xml`)           | `JSZip` XML Slide Extractor        | Individual slides formatted as discrete readable chapters    |
-| **Markdown**   | Text UTF-8 Validation                           | Native Regex Parser                | ATX (`#`) and Setext (`===`) heading hierarchies             |
-| **HTML**       | `<!DOCTYPE html` or `<html>`                    | DOMParser + Readability Sanitizer  | Stripped boilerplate, extracted main prose chapters          |
-| **Plain Text** | UTF-8 / ASCII Byte Validation                   | Boilerplate Stripper               | Project Gutenberg header/footer sanitization, chapter splits |
+| Format | Signature / Structure | Adapter | Output |
+| :--- | :--- | :--- | :--- |
+| **PDF** | `%PDF-` (`0x25 0x50 0x44 0x46 0x2D`) | `pdfjs-dist` (worker-isolated) | Font-size heuristic chapters & sections |
+| **EPUB** | `PK\x03\x04` (`application/epub+zip`) | `JSZip` + OPF Spine Walk | Ordered spine items as native chapters |
+| **DOCX** | `PK\x03\x04` (`word/document.xml`) | `JSZip` XML Parser | Heading-style mapped chapters & prose |
+| **PPTX** | `PK\x03\x04` (`ppt/presentation.xml`) | `JSZip` Slide Extractor | Discrete readable slide chapters |
+| **Markdown** | UTF-8 Text Validation | Native Heading Parser | ATX (`#`) & Setext (`===`) hierarchies |
+| **HTML** | `<!DOCTYPE html` / `<html>` | DOMParser Readability | Boilerplate stripped, clean prose kept |
+| **Plain Text** | UTF-8 / ASCII Validation | Mojibake & Gutenberg Cleaner | Clean chapter splits & metadata |
 
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Zero-Proxy AI & Security Model
 
-```
-  ┌─────────────────┐        Direct HTTPS (Bearer Key)        ┌─────────────────┐
-  │  User Browser   │ ──────────────────────────────────────> │  AI Provider    │
-  │  (Lemniscate)   │ <────────────────────────────────────── │  (Catalog/LLM)  │
-  └─────────────────┘             SSE Stream Tokens           └─────────────────┘
+```text
+  ┌──────────────────┐       Direct HTTPS (Bearer Key)       ┌──────────────────┐
+  │   User Browser   │ ────────────────────────────────────> │   AI Provider    │
+  │   (Lemniscate)   │ <──────────────────────────────────── │ (6 BYOK Catalogs)│
+  └──────────────────┘            SSE Stream Tokens          └──────────────────┘
            │
-           │ Key in Memory Only (Evaporates on Tab Close)
-           ▼
-  ┌─────────────────┐
-  │  No Proxy API   │
-  │  No Telemetry   │
-  │  No Remote DB   │
-  └─────────────────┘
+           ├──► AI keys live in JS memory ONLY (cleared on refresh / tab close)
+           ├──► No AI proxy route, no third-party analytics, no tracking cookies
+           └──► Optional cloud sync verifies Firebase ID tokens + email_verified
 ```
 
-- **Session-Scoped Memory Keys**: API keys are stored in runtime JavaScript memory only. They are never written to `localStorage`, `IndexedDB`, cloud storage, or server logs. Closing the browser tab destroys the key instantly.
-- **Zero Middleman AI Proxy**: There are no intermediary `/api/ai` endpoints. AI requests flow directly between your browser and the connected provider over TLS.
-- **Delimiter-Fenced Prompts**: Document excerpts are wrapped in strict `<<<document_content>>>` boundary fences with system-prompt grounding to prevent prompt-injection attacks.
-- **Owner-Isolated Cloud Storage**: Optional cloud sync verifies Firebase ID tokens server-side, enforces transactional per-user ownership checks in Cloud SQL and strict owner rules in Firestore, and validates cover images and preferences against allowlists.
+### Security Hardening (v2.1.1)
 
----
+- **Strict Visual Metadata Allowlists**: Book cover images accept only curated presets (`preset:*`) or bounded base64 raster images (`jpeg`, `png`, `webp`, `gif`), and cover gradients are validated against a strict CSS gradient/hex allowlist across API schemas, backup restores, cloud sync ingest, and UI render sinks (blocking `url()`, `image-set()`, `var()`, `expression()`, and CSS injection).
+- **Backup & Preference Hygiene**: Backup JSON imports recursively strip `__proto__`, `constructor`, and `prototype` keys, sanitize every restored cover image and gradient, and clamp reader/profile preferences to strict safe bounds.
+- **Owner-Isolated Cloud Persistence**: `/api/cloud/*` routes verify Firebase ID tokens via `firebase-admin`, enforce `email_verified`, execute transactional per-user ownership checks (`HTTP 403` on cross-tenant writes), and fail closed with `HTTP 503` when Cloud SQL is unconfigured. `firestore.rules` denies all unspecified paths by default.
+- **Env-Ready Firebase Config & Key Rotation**: `src/lib/firebase.ts` and `src/lib/firebase-admin.ts` honor `NEXT_PUBLIC_FIREBASE_*` environment variables when set, allowing zero-code Firebase Web API key rotation in Vercel or self-hosted deployments while preserving seamless fallback to `firebase-applet-config.json`.
+- **Full-Stack Security Headers**: Both `vercel.json` and `next.config.ts` send `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy`, and `Cache-Control: no-store` on `/api/*`. Production CSP pins network egress strictly to self, Firebase Auth, Cloud Firestore, and the six BYOK providers.
+- **Clean Dependency Tree**: Resolved transitive `@grpc/grpc-js` security advisories via pinned override (`^1.14.7`).
+
+See [`.github/SECURITY.md`](./.github/SECURITY.md) and [`security_spec.md`](./security_spec.md) for the complete security architecture and adversarial test matrix.
+
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Design System ("Cloth & Gilt")
 
-Lemniscate is styled using Tailwind CSS v4's `@theme` directive, grounded in the physical world of a private library: deep green buckram bindings, gilt spine lettering, bone paper, ink. The UI type pairs **Cormorant Garamond** (display serif — title pages and spine letters) with **Instrument Sans** (UI) and **JetBrains Mono** (keystrokes & data). Reader surfaces carry three independent lighting scopes — **Cloth** (dark), **Vellum** (paper), **Parchment** (sepia).
+Styled with Tailwind CSS v4 `@theme` tokens inspired by private library buckram bindings, gilt spine stamping, and fine book paper. Pairs **Cormorant Garamond** (display) with **Instrument Sans** (UI) and **JetBrains Mono** (shortcuts & data), with independent **Cloth** (dark), **Vellum** (light), and **Parchment** (sepia) reader scopes.
 
-```css
-/* Palette Tokens */
---color-ink-950: #0d1210; /* Deep cloth green-black */
---color-ink-900: #111815; /* Reading room canvas */
---color-mist-100: #efeae0; /* Primary bone text */
---color-gold-500: #c9a24b; /* The one accent — antique gilt */
+| Token | Value | Role |
+| :--- | :--- | :--- |
+| `--color-ink-950` | `#0d1210` | Deep cloth green-black canvas |
+| `--color-ink-900` | `#111815` | Reading room surface |
+| `--color-mist-100` | `#efeae0` | Primary bone ink |
+| `--color-gold-500` | `#c9a24b` | Antique gilt signature accent |
+| `--color-ouro-500` | `#55917e` | Ouro study pine |
+| `--color-ankaa-500` | `#d5854f` | Ankaa writing ember |
+| `--color-ok-500` | `#6cbb81` | Reading progress moss |
 
-/* Companion Accent Tokens */
---color-ouro-500: #55917e; /* Study pine */
---color-ankaa-500: #d5854f; /* Writing ember */
---color-ok-500: #6cbb81; /* Reading moss */
-```
+<details>
+<summary><strong>✦ Keyboard Shortcuts (Click to expand)</strong></summary>
 
-Dynamic accent switching (`data-accent="ouro | ankaa | ok"`) dynamically recalibrates the entire application's focus rings, badges, and progress through centralized CSS custom properties. Feedback uses [Sonner](https://sonner.emilkowal.ski/) (stacked, swipeable toasts bridged to the app's toast store) and animated stat numerals via [NumberFlow](https://number-flow.barvian.me/).
+<br />
 
----
+| Shortcut | Scope | Action |
+| :--- | :--- | :--- |
+| <kbd>⌘</kbd> + <kbd>K</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> | Global | Open Universal Spotlight Search & Command Palette |
+| <kbd>Alt</kbd> + <kbd>→</kbd> / <kbd>←</kbd> | Reader | Next / Previous Chapter |
+| <kbd>/</kbd> | Reader | In-Document Search |
+| <kbd>L</kbd> | Reader | Toggle Luma & Ouro Margin Drawer |
+| <kbd>T</kbd> | Reader | Toggle Table of Contents |
+| <kbd>B</kbd> | Reader | Bookmark & Annotations |
+| <kbd>F</kbd> | Reader | Toggle Focus Mode |
+| <kbd>S</kbd> | Reader | Toggle Cinematic Scene Atlas |
+| <kbd>?</kbd> | Reader | All Keyboard Shortcuts |
+| <kbd>Esc</kbd> | Overlays | Close Active Sheet or Modal |
 
-## ✦ Keyboard Shortcuts
+</details>
 
-| Shortcut                                                     | Scope    | Action                              |
-| :----------------------------------------------------------- | :------- | :---------------------------------- |
-| <kbd>⌘</kbd> + <kbd>K</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> | Global   | Open Universal Spotlight Search     |
-| <kbd>Alt</kbd> + <kbd>→</kbd>                                | Reader   | Advance to Next Chapter             |
-| <kbd>Alt</kbd> + <kbd>←</kbd>                                | Reader   | Return to Previous Chapter          |
-| <kbd>/</kbd>                                                 | Reader   | Open In-Document Search             |
-| <kbd>L</kbd>                                                 | Reader   | Toggle Luma & Ouro Margin Drawer    |
-| <kbd>T</kbd>                                                 | Reader   | Toggle Table of Contents Drawer     |
-| <kbd>B</kbd>                                                 | Reader   | Add Bookmark / View Annotations     |
-| <kbd>S</kbd>                                                 | Reader   | Toggle Cinematic Scene Mode         |
-| <kbd>Esc</kbd>                                               | Overlays | Dismiss Modal / Close Active Drawer |
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Quick Start
 
-### Prerequisites
-
-- **Runtime**: [Bun](https://bun.sh) `>= 1.1` and Node.js `>= 22`
-- **Package Manager**: Bun (recommended) or npm/pnpm/yarn
-
-### 1. Clone & Install
+**Prerequisites:** [Bun](https://bun.sh) `>= 1.1` and Node.js `>= 22`.
 
 ```bash
 git clone https://github.com/Pushyanth02/Lemniscate.git
 cd Lemniscate
 bun install
+bun run dev          # http://localhost:3000
 ```
 
-### 2. Launch Local Dev Server
+The library starts honestly empty — import your own documents or opt in to two sample classics from the Library empty state.
+
+### Scripts & Verification
 
 ```bash
-bun run dev
+bun run lint              # ESLint + Firestore security rules (0 errors/warnings)
+bun run typecheck         # TypeScript strict check (tsc --noEmit)
+bun test                  # Unit & security regression suite (bun:test)
+bun run check:pdf-worker  # Verify pdf.js worker matches installed pdfjs-dist
+bun run build             # Production Next.js 16 Webpack build (.next-build/)
+bun run ci                # Run the entire CI pipeline locally
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)**. The library starts empty — nothing is seeded automatically. You can import your own documents, or load two optional sample books from the Library's empty state (explicitly opt-in, never fabricated history).
+<details>
+<summary><strong>✦ Development Environment & E2E Journey (Click to expand)</strong></summary>
 
-### 3. Verify Your Setup
+<br />
 
-```bash
-bun test                  # unit tests via bun's built-in runner (bun:test)
-bun run check:pdf-worker  # committed pdf.js worker matches installed pdfjs-dist
-```
+- **VS Code ready**: Ships `.vscode/extensions.json`, `.vscode/settings.json`, `.vscode/launch.json` (`F5` Chrome debugging on `:3000`), `.vscode/tasks.json`, and `.editorconfig`.
+- **GitHub CI**: `.github/workflows/ci.yml` runs Bun `1.4.5`, Node `22`, frozen lockfile install, ESLint + Firestore rules lint, TypeScript strict check, `bun test`, `check:pdf-worker`, and production build on every push and PR.
+- **Browser E2E Journey**: Run `BASE=http://localhost:3000 bun run e2e` (`tests/browser/e2e-journey.sh`) to verify import → read → progress → bookmark → reload → backup export → new profile → restore → erasure end-to-end.
 
----
+</details>
 
-## ✦ Scripts & Tooling
-
-```bash
-# Start local development server on port 3000
-bun run dev
-
-# Run TypeScript strict type-checking
-bun run typecheck
-
-# Run ESLint validation (0 errors, 0 warnings)
-bun run lint
-
-# Compile the production Next.js build via Webpack (written to .next-build/,
-# kept separate from the dev server's .next/ via NEXT_DIST_DIR)
-bun run build
-
-# Remove build artifacts (.next/, .next-build/, out/)
-bun run clean
-
-# Run the test suite (bun:test — Bun's built-in runner; the suite grows
-# with the codebase, so no count is promised here)
-bun run test
-
-# Verify the committed pdf.js worker matches the installed pdfjs-dist
-bun run check:pdf-worker
-
-# Run the full local CI gate: lint + typecheck + bun test + check:pdf-worker +
-# production build (the same pipeline as .github/workflows/ci.yml)
-bun run ci
-```
-
----
-
-## ✦ Development Environment
-
-### VS Code (recommended)
-
-The repository ships a complete VS Code setup:
-
-- **`.vscode/extensions.json`** — on first open, VS Code offers to install
-  ESLint, Tailwind CSS IntelliSense, EditorConfig, GitHub Actions, and
-  GitHub Pull Requests support.
-- **`.vscode/settings.json`** — workspace TypeScript SDK (`node_modules`),
-  ESLint fix-on-save, explorer / search / watcher exclusions for build
-  output and `dev.log`, plus git auto-fetch and branch protection for the
-  release lines (`main`, `master`).
-- **`.vscode/launch.json`** — **F5** launches Chrome against the dev server on
-  `:3000` with source maps; an attach-to-Chrome (`:9222`) config is included.
-- **`.vscode/tasks.json`** — Terminal → Run Task entries for `dev`, `lint`,
-  `typecheck`, `test`, `build` (production static export), and `e2e` (the
-  26-step browser journey against the dev server).
-- **`.editorconfig`** keeps every other editor (Vim, JetBrains, the GitHub web
-  editor) on the same LF / 2-space / final-newline conventions.
-
-### GitHub
-
-- **CI (`.github/workflows/ci.yml`)**: runs on every push and PR to `main` and `master` — Bun 1.4.5 → ESLint (including `@firebase/eslint-plugin-security-rules`) → `tsc --noEmit` → `bun test` → `check:pdf-worker` → production Next.js build.
-- **Dependabot** (`.github/dependabot.yml`), issue templates (`.github/ISSUE_TEMPLATE/`), PR template, `CODEOWNERS`, `SECURITY.md`, and `CONTRIBUTING.md` are all included.
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Deployment
 
-Lemniscate v2.1 runs as a full-stack **Next.js 16** application on **Vercel** (`https://lemniscate02.vercel.app/`), combining offline-first IndexedDB storage with lazy-loaded Cloud SQL PostgreSQL API routes (`/api/cloud/*`) and automatic Firebase Auth + Cloud Firestore sync.
-
-### Vercel (production)
+Lemniscate v2.1.1 runs as a full-stack **Next.js 16** app on **Vercel** ([`https://lemniscate02.vercel.app`](https://lemniscate02.vercel.app)) with offline-first IndexedDB, automatic Firebase Auth + Cloud Firestore sync, and optional Cloud SQL PostgreSQL persistence (`/api/cloud/*`).
 
 ```bash
+# Deploy to Vercel Production
 bunx vercel --prod
+
+# Or self-host on Node 22.x with Cloud SQL
+cp .env.example .env      # configure SQL_* and optional NEXT_PUBLIC_FIREBASE_* overrides
+bun run db:push           # push Drizzle PostgreSQL schema
+bun run build && bun run start
 ```
 
-Configure the Cloud SQL variables from `.env.example` (`SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`) in **Vercel → Project Settings → Environment Variables** if you want PostgreSQL persistence alongside Firestore, and ensure `lemniscate02.vercel.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**. When Cloud SQL variables are not set, `/api/cloud/*` routes fail closed with HTTP `503` and Lemniscate seamlessly syncs via per-user Cloud Firestore.
+> **Configuration checklist** (see [`DOMAIN-SETUP.md`](./DOMAIN-SETUP.md) for details):
+> 1. Add your production domain (`lemniscate02.vercel.app`) to **Firebase Console → Authentication → Settings → Authorized domains**.
+> 2. Restrict your Firebase Web API key in **Google Cloud Console → Credentials** by HTTP referrer & Firebase APIs; rotate anytime without code edits via `NEXT_PUBLIC_FIREBASE_*` env vars.
+> 3. Optionally set `SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, and `SQL_PASSWORD` in Vercel Project Settings for Cloud SQL PostgreSQL sync alongside Firestore.
 
-`vercel.json` builds with `next build --webpack` on Node `22.x` and configures production security headers across all routes:
-- `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required for Firebase Google Sign-In popups)
-- Strict `Content-Security-Policy` pinned to Firebase Auth, Cloud Firestore, and the six BYOK AI providers
-- `Cache-Control: no-store` on `/api/*`, `no-cache`/`must-revalidate` on `/sw.js`, and immutable one-year caching on `/fonts/*`
-
-### Self-hosted Node / Cloud SQL
-
-```bash
-cp .env.example .env          # configure SQL_HOST, SQL_DB_NAME, SQL_USER, SQL_PASSWORD
-bun run db:push               # push Drizzle PostgreSQL schema
-bun run build
-bun run start                 # serves Next.js + authenticated /api/cloud/* routes on :3000
-```
-
-### End-to-end verification
-
-The browser journey (`tests/browser/e2e-journey.sh`) runs the audit's
-critical user path — import → read → progress → bookmark → reload → export
-→ new profile → restore → device erasure → reload — against a running
-instance:
-
-```bash
-# against the dev server
-BASE=http://localhost:3000 bun run e2e
-
-# against a served production export
-cd .next-build && python3 -m http.server 3210 &
-BASE=http://localhost:3210 bun run e2e
-```
-
-It requires the `agent-browser` CLI. The backup fixture it restores is
-regenerated with `bun tests/browser/make-fixture.ts` (the app's own
-export code path, run in-process).
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ Releases
 
+### v2.1.1 — Security Hardening, Env-Ready Firebase Config & Animated Docs (December 2026)
+
+- **CSS Gradient & Backup Restore Sanitization**: Introduced a strict CSS gradient/hex allowlist (`isSafeCoverGradient` / `sanitizeCoverGradient` / `coverGradientSchema`) enforced across Cloud API schemas, backup JSON restores, cloud sync ingest, and cover render sinks (`CoverArt` & Command Palette) to prevent injected `url()`, `image-set()`, or arbitrary CSS values. Backup restore now also sanitizes restored `coverImage` fields to built-in presets or base64 raster images.
+- **Zero-Code Firebase Web API Key Rotation**: Updated `src/lib/firebase.ts`, `src/lib/firebase-admin.ts`, and `.env.example` so `NEXT_PUBLIC_FIREBASE_*` environment variables override `firebase-applet-config.json` whenever configured, accompanied by updated key-restriction guidance in `.github/SECURITY.md` and `DOMAIN-SETUP.md`.
+- **Self-Hosted Security Headers Parity & Dependency Remediation**: Added `async headers()` in `next.config.ts` (`X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`, and `Cache-Control: no-store` on `/api/*`) to match `vercel.json`, pinned `@grpc/grpc-js` (`^1.14.7`) to eliminate transitive high/low security advisories, bumped the service worker cache to `lemniscate-v7`, and shipped a redesigned animated README & v2.1.1 branding across all docs and metadata.
+
 ### v2.1 — Full-Stack Audit, Serverless Hardening & Cross-Device Polish (December 2026)
 
-- **Vercel Serverless & Cloud Sync Reliability**: Switched production builds to Webpack (`next build --webpack`), pinned Node `22.x`, and lazy-loaded Cloud SQL and Firebase Admin modules inside `/api/cloud/*` handlers so unconfigured environments return clean HTTP `503` JSON and seamlessly fall back to Firestore cloud sync. Added cross-device `lastReadAt` progress merging when `updatedAt` timestamps tie.
-- **Security & Validation Hardening**: Enforced per-user ownership checks inside database transactions for bookmark, annotation, and story writes (`HTTP 403` on unauthorized modification), restricted cover images to built-in presets or base64 raster images, and clamped persisted reader and profile preferences.
-- **Reader, Writing Desk & Cross-Device UX**: Fixed an infinite render loop on the Writing Desk (`#/create`), added route-keyed error boundary recovery, isolated Reader and companion drawer state when switching books while mounted, added touch-selection support, fixed circular accent swatch wrapping across desktop and mobile, eliminated Library list-view dropdown clipping, and aligned Legal, FAQ, and documentation copy to v2.1.
+- **Vercel Serverless & Cloud Sync Reliability**: Switched production builds to Webpack (`next build --webpack`), pinned Node `22.x`, lazy-loaded Cloud SQL and Firebase Admin inside `/api/cloud/*` handlers for clean `503` fallback to Firestore, and added cross-device `lastReadAt` progress merging when `updatedAt` timestamps tie.
+- **Ownership & Preference Hardening**: Enforced transactional per-user ownership checks (`HTTP 403`) for marks and stories, cover image scheme validation, and strict clamping on persisted reader/profile preferences.
+- **Reader, Writing Desk & Cross-Device UX**: Resolved the Writing Desk infinite render loop, added route-keyed error boundary recovery, isolated Reader state when switching books while mounted, added touch-selection support, fixed circular swatch wrapping, and eliminated Library list-view dropdown clipping.
 
-### v2.0 — Cloud Library, Editorial Refresh & Vercel Full-Stack (December 2026)
+<details>
+<summary><strong>Older releases (v2.0, v1.1, v1.0)</strong></summary>
 
-- **Cloud SQL PostgreSQL + Firebase Auth & Firestore**: Optional Google Sign-In with owner-isolated Drizzle PostgreSQL tables (`users`, `books`, `book_chapters`, `bookmarks`, `annotations`, `stories`, `reading_logs`), verified-token Next.js API routes (`/api/cloud/*`), and hardened Firestore security rules (`firestore.rules`) for seamless bi-directional book storage across devices.
-- **Vercel Production Hardening**: Updated `vercel.json` with `Cross-Origin-Opener-Policy: same-origin-allow-popups`, Firebase/Firestore-aware CSP headers, and `no-store` caching on `/api/*`.
-- **Visual & Companion Suite Upgrade**: Warm fine-art literary photography, duotone Phosphor icons with custom companion sigils, upgraded 6-provider BYOK catalogs, `⌘K` cross-book search & command palette, read-aloud narration with paragraph highlight sync, SM-2 spaced-repetition flashcards & Markdown study export, custom companion presets, side-by-side Luma Compare mode, library collections, custom covers, and editable reading goals.
+<br />
 
-### v1.1 — Mobile layout hardening (October 2026)
+#### v2.0 — Cloud Library, Editorial Refresh & Vercel Full-Stack (December 2026)
+- Added optional Google Sign-In with Cloud SQL PostgreSQL (Drizzle schema) + Cloud Firestore sync, hardened `firestore.rules`, fine-art photographic covers, duotone Phosphor iconography, `⌘K` universal search, read-aloud audio sync, SM-2 flashcards, side-by-side Luma Compare mode, collections, and custom goals.
 
-Four fixes driven by a real-device review at 390 px:
+#### v1.1 — Mobile Layout Hardening (October 2026)
+- Eliminated 390 px grid blowouts, refined continue-reading card layout, fixed `role="switch"` touch targets, wrapped Settings nav on mobile, and fixed responsive `hidden` overrides for WCAG 320 px reflow.
 
-- **Grid blowout eliminated.** Every responsive grid now carries an explicit
-  mobile column template (`grid-cols-1 …`). Previously, grids that only
-  declared `sm:`/`lg:` columns fell back to implicit *auto* tracks below the
-  breakpoint — and auto tracks size by **min-content**, so one long
-  truncating line (a chapter title, an activity row) could inflate the whole
-  track to ~408 px on a 390 px screen and clip cards past the viewport edge
-  with no ellipsis in sight. Hardened across the dashboard (widgets,
-  continue-reading, notes), landing (hero, CTA, features, marginalia,
-  companions, instruments), library, insights, upload, create, settings
-  sections, reader panels and the scene atlas.
-- **Continue-reading cards reworked.** "N min left" now sits on its own
-  short line so it can never be pushed out of view; multi-chapter books show
-  the chapter title on a second, truncating line (single-chapter documents
-  omit it — it only repeated the cover title).
-- **Switch tracks restored.** The blanket 44 px touch-target minimum (coarse
-  pointers, and the "Larger touch targets" preference) no longer applies to
-  `role="switch"` controls — it was stretching the 44×24 toggle track into a
-  44×44 block with the knob pinned at its top. The whole settings row
-  remains the tap target (label activation), so reachability is unchanged.
-- **Settings sections fully visible on mobile.** The section nav now wraps
-  into a pill cloud instead of a single off-screen scroll strip with a
-  hidden scrollbar — which made Accessibility, AI companions, Import & data
-  and About invisible to first-time visitors.
-- **Landing header fits 390 px.** The gold "Enter the room" pill shortens
-  to "Enter" under `sm` (full label from `sm` up; the mobile menu keeps the
-  full-size CTA).
-- **Responsive `hidden` now actually hides `Button`/`IconBtn`.** Both
-  components ship a base `inline-flex` that — by Tailwind's stylesheet
-  ordering — beat any call-site `hidden`, so the reader's "Reader settings"
-  and "Keyboard shortcuts" toolbar buttons (and the landing header's
-  "Library" button) rendered on phones they were designed to hide,
-  crowding the 320 px toolbar past the viewport. The base display class is
-  now dropped whenever the caller passes `hidden`, and the reader passes
-  WCAG's 320 px reflow check with zero horizontal overflow.
+#### v1.0 — First Full Release (October 2026)
+- Initial local-first reading room with magic-byte ingestion, 8 typography stacks, 3 lighting scopes, Luma/Ouro/Ankaa + offline Anchor NLP engine, direct BYOK routing, backup/restore/erase ladder, and CI + browser E2E journey.
 
-### v1 — First full release (October 2026)
+</details>
 
-Single-commit baseline: the local-first reading room — ingestion pipeline
-(PDF / EPUB / DOCX / PPTX / MD / HTML / TXT with magic-byte validation),
-cinematic reader with 8 type stacks and 3 lighting scopes, three AI
-companions (Luma, Ouro, Ankaa) with the offline Anchor engine, zero-proxy
-BYOK routing, the full backup / restore / erase ladder, SEO surface
-(sitemap, robots, llms.txt, structured data), CI pipeline and browser e2e
-journey.
-
----
+<p align="center">
+  <img src="./public/readme-divider.svg" alt="" width="100%" />
+</p>
 
 ## ✦ License
 
 Private & proprietary. All rights reserved.
+
+<div align="center">
+  <sub>∞ Lemniscate v2.1.1 · Cloth &amp; Gilt edition · Read, annotate, create, return.</sub>
+</div>

@@ -53,7 +53,12 @@ import {
 import { bump } from "./data";
 import { getPrefs, sanitizePrefs } from "./store";
 import type { Prefs } from "./types";
-import { download, slugify } from "./utils";
+import {
+  download,
+  isSafeCoverImageValue,
+  sanitizeCoverGradient,
+  slugify,
+} from "./utils";
 
 export const BACKUP_VERSION = 3;
 
@@ -350,7 +355,8 @@ export function parseBackup(text: string): ParsedBackup {
   const sampleTitles: string[] = [];
   if (docs) {
     const splitContent: Record<string, unknown>[] = [];
-    for (const d of docs) {
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i]!;
       const check = documentSchema.safeParse(d);
       if (!check.success)
         return {
@@ -358,6 +364,15 @@ export function parseBackup(text: string): ParsedBackup {
           error: `A document row (“${String(d.title ?? d.id)}”) is malformed.`,
         };
       sampleTitles.push(check.data.title);
+
+      // Sanitize visual metadata so untrusted backup JSON cannot inject CSS
+      // expressions/url() trackers or disallowed coverImage schemes.
+      let normalized: Record<string, unknown> = {
+        ...d,
+        coverGradient: sanitizeCoverGradient(d.coverGradient),
+        coverImage: isSafeCoverImageValue(d.coverImage) ? d.coverImage : null,
+      };
+
       const inline = (d as { contentJson?: { chapters?: unknown } }).contentJson;
       if (inline && Array.isArray(inline.chapters)) {
         // v1 backup: move chapters into a docContent row (DB v5 shape).
@@ -376,11 +391,11 @@ export function parseBackup(text: string): ParsedBackup {
           userId: d.userId,
           chapters: inline.chapters,
         });
-        const { contentJson: _drop, ...rest } = d as Record<string, unknown>;
+        const { contentJson: _drop, ...rest } = normalized;
         void _drop;
-        // Replace the array entry in place (iterate over a copy below).
-        docs[docs.indexOf(d)] = rest;
+        normalized = rest;
       }
+      docs[i] = normalized;
     }
     if (splitContent.length) {
       warnings.push(

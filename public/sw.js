@@ -1,9 +1,9 @@
-/* Lemniscate offline shell — v6 (Lemniscate 2.1 release & cache refresh).
+/* Lemniscate offline shell — v7 (Lemniscate 2.1.1 security hardening & release).
  *
- * v6: cache-generation bump for v2.1 branding, Writing Desk & Reader fixes,
- * and Webpack production chunks; /api/* and /__/ auth paths always hit network.
+ * v7: cache-generation bump for v2.1.1 security hardening, cover sanitization,
+ * env-ready Firebase configuration, and branding refresh; /api/* and /__/ auth paths always hit network.
  */
-const VERSION = "lemniscate-v6";
+const VERSION = "lemniscate-v7";
 
 /* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [

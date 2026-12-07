@@ -45,7 +45,7 @@ import type {
 } from "../lib/types";
 import { searchLibraryContent } from "../lib/search";
 import { resolveCoverImage } from "../lib/artwork";
-import { cx, fmtClock } from "../lib/utils";
+import { cx, fmtClock, sanitizeCoverGradient } from "../lib/utils";
 import { useAuth } from "./auth-provider";
 import { BrandMark } from "./brand";
 import { Breadcrumbs } from "./breadcrumbs";
@@ -931,7 +931,7 @@ function SearchOverlay({
           <>
             <span
               className="w-7 h-9 rounded shrink-0 cover-noise relative border border-black/10 overflow-hidden"
-              style={{ background: d.coverGradient }}
+              style={{ background: sanitizeCoverGradient(d.coverGradient) }}
               aria-hidden
             >
               {coverSrc && (

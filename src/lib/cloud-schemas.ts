@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeCoverGradient } from "./utils";
 
 export const safeIdSchema = z
   .string()
@@ -19,6 +20,14 @@ export const coverImageSchema = z
   .refine(
     (v) => PRESET_COVER_RE.test(v) || DATA_IMAGE_RE.test(v),
     "Cover image must be a preset identifier or base64 raster image",
+  );
+
+export const coverGradientSchema = z
+  .string()
+  .max(320)
+  .refine(
+    (v) => isSafeCoverGradient(v),
+    "Cover gradient must be a safe CSS gradient or hex color",
   );
 
 export const sourceTypeSchema = z.enum([
@@ -71,7 +80,7 @@ export const upsertBookSchema = z.object({
   warnings: z.array(z.string().max(500)).max(64).default([]),
   summary: z.string().max(30_000).nullable().default(null),
   language: z.string().max(24).default("en"),
-  coverGradient: z.string().max(320).default(""),
+  coverGradient: coverGradientSchema.default(""),
   coverImage: coverImageSchema.nullable().optional(),
   chapterCount: z.number().int().min(0).max(5_000).default(0),
   wordCount: z.number().int().min(0).max(50_000_000).default(0),
@@ -91,7 +100,7 @@ export const patchBookSchema = z.object({
   title: z.string().min(1).max(400).optional(),
   author: z.string().max(240).optional(),
   summary: z.string().max(30_000).nullable().optional(),
-  coverGradient: z.string().max(320).optional(),
+  coverGradient: coverGradientSchema.optional(),
   coverImage: coverImageSchema.nullable().optional(),
   readingProgress: z.number().min(0).max(100).optional(),
   lastChunkIndex: z.number().int().min(0).max(1_000_000).optional(),

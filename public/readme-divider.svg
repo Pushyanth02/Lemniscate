@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 28" width="1200" height="28" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="divLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9a24b" stop-opacity="0" />
+      <stop offset="35%" stop-color="#c9a24b" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#f2d68a" stop-opacity="0.9" />
+      <stop offset="65%" stop-color="#c9a24b" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#c9a24b" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="40" y="13.5" width="520" height="1" fill="url(#divLine)" />
+  <rect x="640" y="13.5" width="520" height="1" fill="url(#divLine)" />
+  <path d="M 600 14 C 607 6, 622 6, 622 14 C 622 22, 607 22, 600 14 C 593 6, 578 6, 578 14 C 578 22, 593 22, 600 14 Z"
+        fill="none" stroke="#d4a853" stroke-width="1.8" stroke-linecap="round">
+    <animate attributeName="stroke-opacity" values="0.45;1;0.45" dur="4s" repeatCount="indefinite" />
+  </path>
+</svg>

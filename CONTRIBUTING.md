@@ -1,4 +1,4 @@
-# Contributing to Lemniscate (v2.1)
+# Contributing to Lemniscate (v2.1.1)
 
 Thanks for reading the room before moving the furniture.
 

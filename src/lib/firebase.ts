@@ -7,8 +7,55 @@ import {
   getDocFromServer,
   getFirestore,
 } from "firebase/firestore";
-import firebaseConfig from "../../firebase-applet-config.json";
+import defaultFirebaseConfig from "../../firebase-applet-config.json";
 
+/**
+ * Runtime Firebase web configuration.
+ * Prefers NEXT_PUBLIC_FIREBASE_* environment variables when configured (allowing
+ * seamless key rotation in Vercel or self-hosted deployments) and falls back to
+ * the auto-provisioned firebase-applet-config.json defaults.
+ */
+export function resolveFirebaseWebConfig(
+  env: Record<string, string | undefined> = {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID:
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    NEXT_PUBLIC_FIREBASE_DATABASE_ID:
+      process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID,
+  },
+) {
+  const pick = (key: string, fallback: string) => {
+    const val = env[key]?.trim();
+    return val ? val : fallback;
+  };
+  return {
+    apiKey: pick("NEXT_PUBLIC_FIREBASE_API_KEY", defaultFirebaseConfig.apiKey),
+    authDomain: pick(
+      "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+      defaultFirebaseConfig.authDomain,
+    ),
+    projectId: pick(
+      "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+      defaultFirebaseConfig.projectId,
+    ),
+    storageBucket: pick(
+      "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+      defaultFirebaseConfig.storageBucket,
+    ),
+    appId: pick("NEXT_PUBLIC_FIREBASE_APP_ID", defaultFirebaseConfig.appId),
+    firestoreDatabaseId: pick(
+      "NEXT_PUBLIC_FIREBASE_DATABASE_ID",
+      defaultFirebaseConfig.firestoreDatabaseId,
+    ),
+  };
+}
+
+const firebaseConfig = resolveFirebaseWebConfig();
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);

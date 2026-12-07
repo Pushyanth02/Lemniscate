@@ -40,6 +40,72 @@ const COVER_FAMILIES: [string, string, string][] = [
   ["#0f1c1e", "#1f4a48", "#8fc6bd"], // viridian cloth
 ];
 
+export const DEFAULT_COVER_GRADIENT =
+  "linear-gradient(145deg, #0f1a12 0%, #2e5339 58%, #cfe3b0 130%)";
+
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const GRADIENT_WRAP_RE = /^(?:linear|radial)-gradient\((.+)\)$/i;
+const SAFE_GRADIENT_CHARS_RE = /^[0-9a-zA-Z#%,.\s/()+-]+$/;
+const UNSAFE_CSS_RE =
+  /[;{}<>'"\\]|\/\*|\*\/|url\s*\(|image-set\s*\(|expression\s*\(|@import|var\s*\(/i;
+const ALLOWED_INNER_CSS_FN = new Set(["rgb", "rgba", "hsl", "hsla"]);
+const PRESET_COVER_ID_RE = /^preset:[a-z0-9-]+$/i;
+const DATA_RASTER_IMAGE_RE =
+  /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+/** Validate a CSS cover gradient or solid hex color against a strict allowlist.
+ *  Rejects url(), image-set(), var(), expression(), comments, and statement delimiters. */
+export function isSafeCoverGradient(raw: unknown): boolean {
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return true;
+  if (trimmed.length > 320 || UNSAFE_CSS_RE.test(trimmed)) return false;
+  if (HEX_COLOR_RE.test(trimmed)) return true;
+
+  const match = GRADIENT_WRAP_RE.exec(trimmed);
+  if (!match) return false;
+  const inner = match[1]?.trim() ?? "";
+  if (!inner || !SAFE_GRADIENT_CHARS_RE.test(inner)) return false;
+
+  // Verify balanced parentheses and restrict any inner CSS functions to rgb/rgba/hsl/hsla.
+  let depth = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  if (depth !== 0) return false;
+
+  const fnCalls = inner.match(/([a-zA-Z-]+)\s*\(/g) ?? [];
+  for (const call of fnCalls) {
+    const name = call.replace(/\s*\($/, "").toLowerCase();
+    if (!ALLOWED_INNER_CSS_FN.has(name)) return false;
+  }
+  return true;
+}
+
+/** Return a validated CSS background value, falling back to a safe cloth gradient. */
+export function sanitizeCoverGradient(raw: unknown): string {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0 && isSafeCoverGradient(trimmed)) {
+      return trimmed;
+    }
+  }
+  return DEFAULT_COVER_GRADIENT;
+}
+
+/** Validate a stored coverImage identifier (curated preset or bounded base64 raster). */
+export function isSafeCoverImageValue(raw: unknown): raw is string {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 400_000) {
+    return false;
+  }
+  return PRESET_COVER_ID_RE.test(raw) || DATA_RASTER_IMAGE_RE.test(raw);
+}
+
 export function coverGradient(seed: string): string {
   const h = hashStr(seed);
   const fam = COVER_FAMILIES[h % COVER_FAMILIES.length];

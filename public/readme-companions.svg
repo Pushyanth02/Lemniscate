@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="Lemniscate Three Companions: Luma, Ouro, and Ankaa">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#141d19" />
+      <stop offset="100%" stop-color="#0d1310" />
+    </linearGradient>
+    <radialGradient id="lumaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#d4a853" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#d4a853" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="ouroGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#55917e" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#55917e" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="ankaaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#d5854f" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#d5854f" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <style>
+    .name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 23px;
+      font-weight: 600;
+      fill: #efeae0;
+      letter-spacing: 1px;
+    }
+    .role {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .desc {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      fill: #b8b2a2;
+    }
+    .foot {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      fill: #8d887a;
+    }
+    .spin-slow {
+      transform-origin: 48px 54px;
+      animation: spinSlow 14s linear infinite;
+    }
+    .pulse-soft {
+      animation: pulseSoft 3.6s ease-in-out infinite;
+    }
+    .draw-line {
+      stroke-dasharray: 46;
+      stroke-dashoffset: 46;
+      animation: drawLine 3.4s ease-in-out infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+    @keyframes drawLine {
+      0% { stroke-dashoffset: 46; opacity: 0.4; }
+      55% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: -46; opacity: 0.4; }
+    }
+  </style>
+
+  <!-- Card 1: LUMA -->
+  <g transform="translate(8, 10)">
+    <rect width="380" height="200" rx="14" fill="url(#cardBg)" stroke="#c9a24b" stroke-opacity="0.36" />
+    <circle cx="48" cy="54" r="34" fill="url(#lumaGlow)" class="pulse-soft" />
+    <circle cx="48" cy="54" r="18" fill="#18221d" stroke="#d4a853" stroke-width="1.5" />
+    <path d="M48 42 L51 51 L60 54 L51 57 L48 66 L45 57 L36 54 L45 51 Z" fill="#f2d68a">
+      <animateTransform attributeName="transform" type="scale" additive="sum" values="0.92;1.08;0.92" dur="3.4s" repeatCount="indefinite" />
+    </path>
+    <text x="82" y="47" class="role" fill="#d4a853">MARGIN CONVERSATIONALIST</text>
+    <text x="82" y="73" class="name">Luma</text>
+    <text x="26" y="114" class="desc">Cited margin Q&amp;A with live SSE streaming,</text>
+    <text x="26" y="134" class="desc">BM25 passage grounding, and side-by-side</text>
+    <text x="26" y="154" class="desc">model Compare mode.</text>
+    <line x1="26" y1="170" x2="354" y2="170" stroke="#c9a24b" stroke-opacity="0.18" />
+    <text x="26" y="187" class="foot">OFFLINE: Extractive BM25 citations</text>
+  </g>
+
+  <!-- Card 2: OURO -->
+  <g transform="translate(410, 10)">
+    <rect width="380" height="200" rx="14" fill="url(#cardBg)" stroke="#55917e" stroke-opacity="0.42" />
+    <circle cx="48" cy="54" r="34" fill="url(#ouroGlow)" class="pulse-soft" />
+    <circle cx="48" cy="54" r="18" fill="#15211d" stroke="#55917e" stroke-width="1.5" />
+    <g class="spin-slow">
+      <circle cx="48" cy="54" r="11" fill="none" stroke="#85ccb4" stroke-width="1.8" stroke-dasharray="48 16" stroke-linecap="round" />
+      <circle cx="59" cy="54" r="2.4" fill="#d8f3e9" />
+    </g>
+    <text x="82" y="47" class="role" fill="#73b8a2">SEMINAR &amp; STUDY ARCHITECT</text>
+    <text x="82" y="73" class="name">Ouro</text>
+    <text x="26" y="114" class="desc">Zod-validated study kits: summaries, motifs,</text>
+    <text x="26" y="134" class="desc">character rosters, quizzes, and SM-2 spaced-</text>
+    <text x="26" y="154" class="desc">repetition flashcards with Markdown export.</text>
+    <line x1="26" y1="170" x2="354" y2="170" stroke="#55917e" stroke-opacity="0.22" />
+    <text x="26" y="187" class="foot">OFFLINE: TextRank + YAKE + cloze cards</text>
+  </g>
+
+  <!-- Card 3: ANKAA -->
+  <g transform="translate(812, 10)">
+    <rect width="380" height="200" rx="14" fill="url(#cardBg)" stroke="#d5854f" stroke-opacity="0.42" />
+    <circle cx="48" cy="54" r="34" fill="url(#ankaaGlow)" class="pulse-soft" />
+    <circle cx="48" cy="54" r="18" fill="#1f1a16" stroke="#d5854f" stroke-width="1.5" />
+    <path d="M39 62 L49 44 L57 52 L44 63 Z" fill="none" stroke="#f0b184" stroke-width="1.6" stroke-linejoin="round" />
+    <path d="M36 65 Q48 61 60 65" fill="none" stroke="#f6c7a3" stroke-width="1.6" stroke-linecap="round" class="draw-line" />
+    <text x="82" y="47" class="role" fill="#e29a68">WRITING &amp; SYNTHESIS DESK</text>
+    <text x="82" y="73" class="name">Ankaa</text>
+    <text x="26" y="114" class="desc">Long-form essays, chapters, lore &amp; critiques</text>
+    <text x="26" y="134" class="desc">with an async background job queue, live</text>
+    <text x="26" y="154" class="desc">word counts, and crash-safe persistence.</text>
+    <line x1="26" y1="170" x2="354" y2="170" stroke="#d5854f" stroke-opacity="0.22" />
+    <text x="26" y="187" class="foot">OFFLINE: Multi-pass narrative synthesis</text>
+  </g>
+</svg>

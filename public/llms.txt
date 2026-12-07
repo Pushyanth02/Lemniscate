@@ -1,13 +1,13 @@
-# Lemniscate v2.1
+# Lemniscate v2.1.1
 
 > A local-first AI reading room with optional private Google cloud sync where documents become living, interactive experiences. Read offline by default or sync your library across devices; AI companions run offline via Anchor or on free and frontier models you connect yourself (BYOK).
 
 ## About
 
-Lemniscate v2.1 is a local-first Next.js web application with optional Google Sign-In for private cloud sync. It ingests PDF, EPUB, DOCX, PPTX, Markdown, TXT, and HTML documents directly in the browser, parses them into chapters with an offline NLP engine ("Anchor" / LOA), and offers three AI companions that work either fully offline (extractive, grounded, citation-first) or with a provider key you supply.
+Lemniscate v2.1.1 is a local-first Next.js web application with optional Google Sign-In for private cloud sync. It ingests PDF, EPUB, DOCX, PPTX, Markdown, TXT, and HTML documents directly in the browser, parses them into chapters with an offline NLP engine ("Anchor" / LOA), and offers three AI companions that work either fully offline (extractive, grounded, citation-first) or with a provider key you supply.
 
 - URL: https://lemniscate02.vercel.app
-- Version: 2.1.0 (Cloth & Gilt edition)
+- Version: 2.1.1 (Cloth & Gilt edition)
 - Type: local-first web application with optional Firebase Auth + Cloud Firestore & Cloud SQL sync
 - Cost: free; bring-your-own-key for live AI (optional)
 - Privacy: your library stays in the browser (IndexedDB) by default, syncs strictly under your own user account only when signed in, and AI keys live in browser memory only (never persisted or synced)

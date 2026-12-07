@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Lemniscate v2.1.1 — Local-First AI Reading Room">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b100e" />
+      <stop offset="48%" stop-color="#131c18" />
+      <stop offset="100%" stop-color="#0e1310" />
+    </linearGradient>
+
+    <radialGradient id="lampGlow" cx="50%" cy="42%" r="52%">
+      <stop offset="0%" stop-color="#c9a24b" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#55917e" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0d1210" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="giltStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9e7a30" />
+      <stop offset="35%" stop-color="#e9cf8a" />
+      <stop offset="65%" stop-color="#c9a24b" />
+      <stop offset="100%" stop-color="#f3dfaa" />
+    </linearGradient>
+
+    <linearGradient id="ribbonPulse" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9a24b" stop-opacity="0" />
+      <stop offset="50%" stop-color="#fff0c2" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#c9a24b" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="ruleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9a24b" stop-opacity="0" />
+      <stop offset="20%" stop-color="#c9a24b" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#f0d999" stop-opacity="0.7" />
+      <stop offset="80%" stop-color="#c9a24b" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#c9a24b" stop-opacity="0" />
+    </linearGradient>
+
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <pattern id="linenGrid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#c9a24b" stroke-opacity="0.045" stroke-width="0.8" />
+    </pattern>
+
+    <!-- Lemniscate figure-eight path centered at (600, 128) -->
+    <path id="lemniscatePath"
+      d="M 600 128 C 632 82, 704 82, 704 128 C 704 174, 632 174, 600 128 C 568 82, 496 82, 496 128 C 496 174, 568 174, 600 128 Z" />
+  </defs>
+
+  <style>
+    .title {
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 14px;
+      fill: #efeae0;
+      font-weight: 600;
+    }
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 4px;
+      fill: #c9a24b;
+      font-size: 11px;
+    }
+    .subtitle {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: #c7c0b0;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+    .pill-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      fill: #dfd6c3;
+      font-size: 11px;
+      letter-spacing: 0.8px;
+    }
+    .trace-glow {
+      stroke-dasharray: 88 520;
+      stroke-dashoffset: 608;
+      animation: traceFlow 5.6s linear infinite;
+    }
+    .trace-glow-2 {
+      stroke-dasharray: 54 554;
+      stroke-dashoffset: 304;
+      animation: traceFlow2 5.6s linear infinite;
+    }
+    .mote {
+      animation: floatMote 7s ease-in-out infinite;
+    }
+    .mote-b {
+      animation: floatMoteB 9s ease-in-out infinite;
+    }
+    .halo-pulse {
+      animation: pulseHalo 4.8s ease-in-out infinite;
+      transform-origin: 600px 128px;
+    }
+    @keyframes traceFlow {
+      from { stroke-dashoffset: 608; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes traceFlow2 {
+      from { stroke-dashoffset: 304; }
+      to { stroke-dashoffset: -304; }
+    }
+    @keyframes floatMote {
+      0%, 100% { transform: translateY(0px); opacity: 0.28; }
+      50% { transform: translateY(-10px); opacity: 0.85; }
+    }
+    @keyframes floatMoteB {
+      0%, 100% { transform: translateY(0px); opacity: 0.2; }
+      50% { transform: translateY(9px); opacity: 0.72; }
+    }
+    @keyframes pulseHalo {
+      0%, 100% { opacity: 0.75; transform: scale(0.98); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+  </style>
+
+  <!-- Canvas & Buckram Cloth Texture -->
+  <rect width="1200" height="360" rx="18" fill="url(#bgGrad)" />
+  <rect width="1200" height="360" rx="18" fill="url(#linenGrid)" />
+  <ellipse class="halo-pulse" cx="600" cy="142" rx="460" ry="150" fill="url(#lampGlow)" />
+
+  <!-- Outer & Inner Gilt Bookbinding Hairlines -->
+  <rect x="14" y="14" width="1172" height="332" rx="12" fill="none" stroke="#c9a24b" stroke-opacity="0.28" stroke-width="1" />
+  <rect x="22" y="22" width="1156" height="316" rx="8" fill="none" stroke="#c9a24b" stroke-opacity="0.12" stroke-width="1" />
+
+  <!-- Corner Bookplate Filigree -->
+  <g stroke="#c9a24b" stroke-opacity="0.55" stroke-width="1.4" fill="none">
+    <path d="M 32 48 L 32 32 L 48 32" />
+    <path d="M 1152 32 L 1168 32 L 1168 48" />
+    <path d="M 32 312 L 32 328 L 48 328" />
+    <path d="M 1152 328 L 1168 328 L 1168 312" />
+  </g>
+
+  <!-- Ambient Floating Gilt Dust Motes -->
+  <g fill="#e9cf8a">
+    <circle class="mote" cx="155" cy="96" r="2.2" />
+    <circle class="mote-b" cx="240" cy="238" r="1.8" />
+    <circle class="mote" cx="356" cy="134" r="1.5" />
+    <circle class="mote-b" cx="852" cy="118" r="1.7" />
+    <circle class="mote" cx="964" cy="244" r="2.1" />
+    <circle class="mote-b" cx="1048" cy="108" r="1.6" />
+    <circle class="mote" cx="430" cy="260" r="1.4" fill="#55917e" />
+    <circle class="mote-b" cx="775" cy="252" r="1.5" fill="#d5854f" />
+  </g>
+
+  <!-- Top Eyebrow -->
+  <text x="600" y="58" text-anchor="middle" class="eyebrow">CLOTH &amp; GILT EDITION  ·  RELEASE v2.1.1</text>
+
+  <!-- Animated Lemniscate Infinity Crest -->
+  <g>
+    <!-- Soft outer aura -->
+    <use href="#lemniscatePath" fill="none" stroke="#c9a24b" stroke-opacity="0.16" stroke-width="10" filter="url(#softGlow)" />
+    <!-- Primary gilt ribbon -->
+    <use href="#lemniscatePath" fill="none" stroke="url(#giltStroke)" stroke-width="3.2" stroke-linecap="round" />
+    <!-- Animated light trails -->
+    <use href="#lemniscatePath" fill="none" stroke="#fff2cc" stroke-width="3.8" stroke-linecap="round" class="trace-glow" filter="url(#softGlow)" />
+    <use href="#lemniscatePath" fill="none" stroke="#7dc5ad" stroke-width="2.4" stroke-linecap="round" class="trace-glow-2" />
+    <!-- Orbiting golden spark -->
+    <circle r="4.2" fill="#fff6d6" filter="url(#softGlow)">
+      <animateMotion dur="5.6s" repeatCount="indefinite" rotate="auto">
+        <mpath href="#lemniscatePath" />
+      </animateMotion>
+    </circle>
+    <!-- Subtle inner diamond node -->
+    <polygon points="600,122 605,128 600,134 595,128" fill="#131c18" stroke="#e9cf8a" stroke-width="1.2" />
+  </g>
+
+  <!-- Editorial Wordmark -->
+  <text x="600" y="226" text-anchor="middle" font-size="44" class="title">LEMNISCATE</text>
+
+  <!-- Hairline Divider -->
+  <rect x="260" y="242" width="680" height="1" fill="url(#ruleGrad)" />
+
+  <!-- Subtitle -->
+  <text x="600" y="272" text-anchor="middle" class="subtitle">
+    A local-first AI reading room — read, annotate, study, write, and sync privately across devices.
+  </text>
+
+  <!-- Capability Strip -->
+  <g transform="translate(0, 296)">
+    <g transform="translate(188, 0)">
+      <rect width="188" height="28" rx="6" fill="#17221d" stroke="#c9a24b" stroke-opacity="0.35" />
+      <circle cx="16" cy="14" r="3.2" fill="#6cbb81">
+        <animate attributeName="opacity" values="0.45;1;0.45" dur="3s" repeatCount="indefinite" />
+      </circle>
+      <text x="28" y="18" class="pill-text">OFFLINE-FIRST IDB</text>
+    </g>
+
+    <g transform="translate(392, 0)">
+      <rect width="214" height="28" rx="6" fill="#17221d" stroke="#c9a24b" stroke-opacity="0.35" />
+      <circle cx="16" cy="14" r="3.2" fill="#c9a24b">
+        <animate attributeName="opacity" values="1;0.45;1" dur="3.4s" repeatCount="indefinite" />
+      </circle>
+      <text x="28" y="18" class="pill-text">CLOUD SQL + FIRESTORE</text>
+    </g>
+
+    <g transform="translate(622, 0)">
+      <rect width="182" height="28" rx="6" fill="#17221d" stroke="#55917e" stroke-opacity="0.45" />
+      <circle cx="16" cy="14" r="3.2" fill="#55917e">
+        <animate attributeName="opacity" values="0.5;1;0.5" dur="2.8s" repeatCount="indefinite" />
+      </circle>
+      <text x="28" y="18" class="pill-text">ZERO-PROXY BYOK</text>
+    </g>
+
+    <g transform="translate(820, 0)">
+      <rect width="192" height="28" rx="6" fill="#17221d" stroke="#d5854f" stroke-opacity="0.45" />
+      <circle cx="16" cy="14" r="3.2" fill="#d5854f">
+        <animate attributeName="opacity" values="1;0.4;1" dur="3.8s" repeatCount="indefinite" />
+      </circle>
+      <text x="28" y="18" class="pill-text">SECURITY HARDENED</text>
+    </g>
+  </g>
+</svg>

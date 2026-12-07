@@ -10,15 +10,24 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  coverGradientSchema,
   coverImageSchema,
   patchBookSchema,
   upsertBookSchema,
 } from "../src/lib/cloud-schemas";
+import { parseBackup } from "../src/lib/backup";
+import { resolveFirebaseWebConfig } from "../src/lib/firebase";
 import { defaultPrefs, defaultReader, sanitizePrefs } from "../src/lib/store";
 import {
   compareRemoteBook,
   shouldUploadBook,
 } from "../src/lib/cloud-sync";
+import {
+  DEFAULT_COVER_GRADIENT,
+  coverGradient,
+  isSafeCoverGradient,
+  sanitizeCoverGradient,
+} from "../src/lib/utils";
 
 const ROOT = resolve(import.meta.dir, "..");
 
@@ -181,10 +190,93 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
     expect(dbSrc).toContain("export function getPool()");
   });
 
-  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1", () => {
+  test("coverGradientSchema & sanitizeCoverGradient block CSS injection and url() trackers", () => {
+    const generated = coverGradient("Dune");
+    expect(isSafeCoverGradient(generated)).toBe(true);
+    expect(coverGradientSchema.safeParse(generated).success).toBe(true);
+    expect(coverGradientSchema.safeParse("#0f1a12").success).toBe(true);
+    expect(
+      coverGradientSchema.safeParse(
+        "radial-gradient(circle, rgba(15, 26, 18, 0.9) 0%, #c9a24b 100%)",
+      ).success,
+    ).toBe(true);
+
+    const malicious = [
+      "url(https://tracker.invalid/pixel.png)",
+      "linear-gradient(90deg, #000, #fff); background-image: url(https://evil.example/x)",
+      "image-set(url('https://evil.example/a.png') 1x)",
+      "expression(alert(1))",
+      "var(--secret-token)",
+      "linear-gradient(90deg, #000, url(https://evil.example/x))",
+    ];
+    for (const payload of malicious) {
+      expect(isSafeCoverGradient(payload)).toBe(false);
+      expect(coverGradientSchema.safeParse(payload).success).toBe(false);
+      expect(sanitizeCoverGradient(payload)).toBe(DEFAULT_COVER_GRADIENT);
+    }
+    expect(patchBookSchema.safeParse({ coverGradient: malicious[0] }).success).toBe(
+      false,
+    );
+  });
+
+  test("parseBackup sanitizes malicious coverGradient and coverImage fields on restored documents", () => {
+    const craftedBackup = JSON.stringify({
+      app: "lemniscate",
+      version: 3,
+      scope: "library",
+      exportedAt: "2026-12-07T00:00:00.000Z",
+      data: {
+        documents: [
+          {
+            id: "doc_crafted",
+            userId: "u1",
+            title: "Crafted Book",
+            chapterCount: 1,
+            createdAt: 1000,
+            updatedAt: 2000,
+            coverGradient: "url(https://tracker.invalid/leak.png)",
+            coverImage: "https://tracker.invalid/cover.png",
+          },
+        ],
+      },
+    });
+    const parsed = parseBackup(craftedBackup);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const restored = parsed.rows.get("documents")?.[0];
+      expect(restored?.coverGradient).toBe(DEFAULT_COVER_GRADIENT);
+      expect(restored?.coverImage).toBeNull();
+    }
+  });
+
+  test("resolveFirebaseWebConfig supports env overrides for zero-code API key rotation", () => {
+    const fallback = resolveFirebaseWebConfig({});
+    expect(fallback.projectId.length).toBeGreaterThan(0);
+    expect(fallback.apiKey.length).toBeGreaterThan(0);
+
+    const overridden = resolveFirebaseWebConfig({
+      NEXT_PUBLIC_FIREBASE_API_KEY: "rotated-web-key-value",
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "custom-project-id",
+      NEXT_PUBLIC_FIREBASE_DATABASE_ID: "custom-db-id",
+    });
+    expect(overridden.apiKey).toBe("rotated-web-key-value");
+    expect(overridden.projectId).toBe("custom-project-id");
+    expect(overridden.firestoreDatabaseId).toBe("custom-db-id");
+    expect(overridden.authDomain).toBe(fallback.authDomain);
+  });
+
+  test("next.config.ts defines self-hosted security headers", () => {
+    const nextCfg = readFileSync(resolve(ROOT, "next.config.ts"), "utf8");
+    expect(nextCfg).toContain("async headers()");
+    expect(nextCfg).toContain("X-Content-Type-Options");
+    expect(nextCfg).toContain("same-origin-allow-popups");
+    expect(nextCfg).toContain("no-store, max-age=0");
+  });
+
+  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1.1", () => {
     const legalSrc = readFileSync(resolve(ROOT, "src/views/Legal.tsx"), "utf8");
-    expect(legalSrc).toContain("Version 2.1");
-    expect(legalSrc).toContain("Lemniscate v2.1");
+    expect(legalSrc).toContain("Version 2.1.1");
+    expect(legalSrc).toContain("Lemniscate v2.1.1");
     expect(legalSrc).not.toContain("Version 1.0");
     expect(legalSrc).not.toContain("Version 2.0");
     expect(legalSrc).not.toContain("hover:text-gold-800");
@@ -193,15 +285,17 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
       resolve(ROOT, "src/views/settings/sections/about.tsx"),
       "utf8",
     );
-    expect(aboutSrc).toContain("Lemniscate v2.1");
+    expect(aboutSrc).toContain("Lemniscate v2.1.1");
 
     const readmeSrc = readFileSync(resolve(ROOT, "README.md"), "utf8");
-    expect(readmeSrc).toContain("Version-2.1.0");
-    expect(readmeSrc).toContain("### v2.1");
+    expect(readmeSrc).toContain("Version-2.1.1");
+    expect(readmeSrc).toContain("### v2.1.1");
+    expect(readmeSrc).toContain("readme-hero.svg");
+    expect(readmeSrc).toContain("readme-companions.svg");
 
     const layoutSrc = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
-    expect(layoutSrc).toContain("Lemniscate 2.1");
-    expect(layoutSrc).toContain('softwareVersion: "2.1.0"');
+    expect(layoutSrc).toContain("Lemniscate 2.1.1");
+    expect(layoutSrc).toContain('softwareVersion: "2.1.1"');
 
     const faqSrc = readFileSync(resolve(ROOT, "src/lib/faq.ts"), "utf8");
     expect(faqSrc).toContain("Google Sign-In");

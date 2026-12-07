@@ -18,7 +18,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ActivityRow, ActivityType, DocumentRow } from "../lib/types";
 import { resolveCoverImage } from "../lib/artwork";
-import { coverInitial, cx, timeAgo } from "../lib/utils";
+import { coverInitial, cx, sanitizeCoverGradient, timeAgo } from "../lib/utils";
 
 const NumberFlow = lazy(() => import("@number-flow/react"));
 
@@ -63,7 +63,7 @@ export function CoverArt({
         "relative overflow-hidden rounded-lg cover-noise border border-black/10 dark:border-white/10",
         className,
       )}
-      style={{ background: doc.coverGradient }}
+      style={{ background: sanitizeCoverGradient(doc.coverGradient) }}
       aria-hidden
     >
       {coverSrc && !failed ? (

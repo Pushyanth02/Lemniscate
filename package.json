@@ -1,8 +1,8 @@
 {
   "name": "lemniscate",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
-  "description": "Lemniscate 2.1 — A local-first AI reading room with Cloud SQL & Firebase cloud library sync.",
+  "description": "Lemniscate 2.1.1 — A local-first AI reading room with Cloud SQL & Firebase cloud library sync.",
   "engines": {
     "node": "22.x"
   },
@@ -50,5 +50,8 @@
     "fake-indexeddb": "^6.2.5",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
