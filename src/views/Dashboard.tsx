@@ -291,13 +291,13 @@ function GlanceTile({
   const isCount = value.trim() !== "" && Number.isFinite(numeric);
   return (
     <div className="bg-ink-850 hairline rounded-xl p-4 sm:p-5 min-w-0">
-      <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-mist-500">
+      <dt className="text-[11px] font-mono uppercase tracking-[0.12em] text-mist-500">
         {label}
-      </p>
-      <p className="font-display font-medium text-2xl sm:text-[1.8rem] leading-none text-mist-100 tabular-nums mt-2.5 truncate">
+      </dt>
+      <dd className="font-display font-medium text-2xl sm:text-[1.8rem] leading-none text-mist-100 tabular-nums mt-2.5 truncate">
         {isCount ? <LazyNumberFlow value={numeric} /> : value}
-      </p>
-      {sub && <p className="text-xs text-mist-500 mt-1.5">{sub}</p>}
+      </dd>
+      {sub && <dd className="text-xs text-mist-500 mt-1.5">{sub}</dd>}
     </div>
   );
 }
@@ -703,7 +703,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
-              {shelf.map((d) => (
+              {shelf.slice(0, 5).map((d) => (
                 <button
                   key={d.id}
                   type="button"

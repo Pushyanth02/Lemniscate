@@ -139,6 +139,7 @@ export function ModelPicker({ bot }: { bot: BotId }) {
   return (
     <div className="hairline rounded-xl bg-ink-875 overflow-hidden">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-ink-800/60 transition-colors"
@@ -261,6 +262,7 @@ export function ModelPicker({ bot }: { bot: BotId }) {
                 {current && (
                   <li>
                     <button
+                      type="button"
                       onClick={() => {
                         setBotModel(undefined);
                         setOpen(false);
@@ -281,6 +283,7 @@ export function ModelPicker({ bot }: { bot: BotId }) {
                     return (
                       <li key={p.id}>
                         <button
+                          type="button"
                           role="option"
                           aria-selected={selected}
                           onClick={() => {
@@ -332,6 +335,7 @@ export function ModelPicker({ bot }: { bot: BotId }) {
                   return (
                     <li key={m.id}>
                       <button
+                        type="button"
                         role="option"
                         aria-selected={selected}
                         onClick={() => {
@@ -393,6 +397,7 @@ export function ModelPicker({ bot }: { bot: BotId }) {
                   )}
                 </p>
                 <button
+                  type="button"
                   onClick={() => void load(true)}
                   className="text-[11px] font-body font-medium text-gold-400 hover:text-gold-300 transition-colors"
                 >

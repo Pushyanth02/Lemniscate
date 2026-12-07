@@ -91,7 +91,10 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
   } | null>(null);
   const [preview, setPreview] = useState(false);
   const [appending, setAppending] = useState(false);
-  const [appended, setAppended] = useState(false);
+  const [appendedChapterNum, setAppendedChapterNum] = useState<number | null>(
+    null,
+  );
+  const appended = appendedChapterNum !== null;
   const running = live?.status === "running";
 
   /** Weave the finished draft into THIS book as a new chapter, so the story
@@ -100,14 +103,15 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
     if (!result || appending) return;
     setAppending(true);
     try {
+      const nextChapterNum = doc.chapterCount + 1;
       const chapterTitle = result.title.includes("—")
         ? result.title.split("—").pop()!.trim()
         : result.title;
       await appendChapterToDocument(doc.id, chapterTitle, result.body);
-      setAppended(true);
+      setAppendedChapterNum(nextChapterNum);
       toast(
         "success",
-        `Added “${chapterTitle}” as chapter ${doc.chapterCount + 1} of “${doc.title}”.`,
+        `Added “${chapterTitle}” as chapter ${nextChapterNum} of “${doc.title}”.`,
       );
     } catch (e) {
       toast(
@@ -127,7 +131,7 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
     const id = uid("story");
     setResult(null);
     setPreview(false);
-    setAppended(false);
+    setAppendedChapterNum(null);
     setLive({ stepIdx: 0, words: 0, status: "running" });
     const story: StoryRow = {
       id,
@@ -261,6 +265,7 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
             {ANKAA_MODES.map((m) => (
               <button
                 key={m.id}
+                type="button"
                 role="radio"
                 aria-checked={mode === m.id}
                 onClick={() => setMode(m.id)}
@@ -395,16 +400,17 @@ export function AnkaaPanel({ doc }: { doc: DocWithContent }) {
                 onClick={() => {
                   void navigator.clipboard
                     .writeText(result.body)
-                    .then(() => toast("success", "Copied to clipboard."));
+                    .then(() => toast("success", "Copied to clipboard."))
+                    .catch(() => toast("error", "Clipboard access was denied."));
                 }}
               >
                 <CopySimple className="w-3.5 h-3.5" />
                 Copy
               </Button>
             </div>
-            {appended && (
+            {appendedChapterNum !== null && (
               <p className="text-[10px] text-ok-400 mt-2.5 leading-relaxed">
-                The draft is now chapter {doc.chapterCount + 1} of “{doc.title}”.
+                The draft is now chapter {appendedChapterNum} of “{doc.title}”.
                 Find it in the chapter index (t) or keep reading.
               </p>
             )}

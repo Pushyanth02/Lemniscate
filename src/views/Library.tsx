@@ -857,14 +857,14 @@ export default function Library() {
             })}
           </div>
         ) : (
-          <Panel className="divide-y divide-ink-700/60 overflow-hidden">
+          <Panel className="divide-y divide-ink-700/60">
             {filtered.slice(0, visible).map((d) => {
               const selected = selIds.has(d.id);
               return (
                 <div
                   key={d.id}
                   className={cx(
-                    "flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 transition-colors cursor-pointer group",
+                    "flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 first:rounded-t-xl last:rounded-b-xl transition-colors cursor-pointer group",
                     selected ? "bg-gold-500/7" : "hover:bg-ink-800/50",
                   )}
                   onClick={() => (selectMode ? toggleSel(d.id) : openDoc(d.id))}
@@ -1677,21 +1677,21 @@ function AnalyzeDialog({
     void putJob(job);
     setPhase("running");
     void (async () => {
-      const full = withContent(doc, await getDocContent(doc.id));
-      if (!full) throw new Error("Document content is missing.");
-      await runDeepAnalysis(full, (label, pctv) => {
-      if (!on) return;
-      setStepIdx(Math.max(0, ANALYZE_STEPS.indexOf(label)));
-      setProgress(pctv);
-      void putJob({
-        ...job,
-        step: label,
-        progress: pctv,
-        etaSec: Math.max(1, Math.round((100 - pctv) / 14)),
-        updatedAt: Date.now(),
-      });
-    })
-      .then(async ({ data, offline }) => {
+      try {
+        const full = withContent(doc, await getDocContent(doc.id));
+        if (!full) throw new Error("Document content is missing.");
+        const { data, offline } = await runDeepAnalysis(full, (label, pctv) => {
+          if (!on) return;
+          setStepIdx(Math.max(0, ANALYZE_STEPS.indexOf(label)));
+          setProgress(pctv);
+          void putJob({
+            ...job,
+            step: label,
+            progress: pctv,
+            etaSec: Math.max(1, Math.round((100 - pctv) / 14)),
+            updatedAt: Date.now(),
+          });
+        });
         // Terminal writes run regardless of `on`: the dialog closing must
         // not abandon the job row as "running" (next boot would mislabel
         // it failed) nor discard the finished summary.
@@ -1712,8 +1712,7 @@ function AnalyzeDialog({
           "success",
           offline ? "Analysis complete (Anchor engine)." : "Analysis complete.",
         );
-      })
-      .catch((e: unknown) => {
+      } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : "Analysis failed.";
         void putJob({
           ...job,
@@ -1721,10 +1720,10 @@ function AnalyzeDialog({
           error: msg,
           updatedAt: Date.now(),
         });
-          if (!on) return;
-          setError(msg);
-          setPhase("failed");
-        });
+        if (!on) return;
+        setError(msg);
+        setPhase("failed");
+      }
     })();
     return () => {
       on = false;
@@ -1859,7 +1858,10 @@ function AnalyzeDialog({
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
             <Button
               variant="outline"
-              onClick={onClose}
+              onClick={() => {
+                onClose();
+                if (doc) useNav.getState().openDoc(doc.id, "scenes");
+              }}
               className="justify-center"
             >
               <FilmSlate className="w-4 h-4" />
@@ -1868,6 +1870,7 @@ function AnalyzeDialog({
             <Button
               variant="gold"
               onClick={() => {
+                onClose();
                 if (doc) useNav.getState().openDoc(doc.id);
               }}
               className="justify-center"

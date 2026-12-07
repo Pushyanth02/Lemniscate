@@ -44,17 +44,16 @@ export default function Home() {
               flashcards, and a long-form writing companion.
             </p>
             <p className="leading-relaxed text-mist-400">
-              Everything stays on your device: the library lives in your
-              browser&rsquo;s IndexedDB storage, there is no account and no
-              server. The offline Anchor engine works with no setup at all;
-              connecting your own free key from OpenRouter, Google Gemini,
-              xAI Grok, Groq, Mistral or Cerebras unlocks live model
-              answers, and the key never leaves your browser&rsquo;s memory.
+              Everything stays on your device by default in your browser&rsquo;s
+              IndexedDB storage, with optional Google Sign-In to sync your
+              private library across devices. The offline Anchor engine works
+              with no setup at all; connecting your own free key from
+              OpenRouter, Google Gemini, xAI Grok, Groq, Mistral or Cerebras
+              unlocks live model answers, and the key never leaves your
+              browser&rsquo;s memory.
             </p>
             <p className="leading-relaxed text-mist-500">
-              Lemniscate runs entirely in your browser and needs JavaScript
-              to open the reading room. Nothing is lost by leaving — no data
-              is stored on any server.
+              Lemniscate requires JavaScript to open the reading room.
             </p>
           </div>
         </div>

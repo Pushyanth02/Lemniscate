@@ -596,6 +596,9 @@ function HistoryView() {
                 weekday: "short",
                 month: "short",
                 day: "numeric",
+                ...(d.getFullYear() !== today.getFullYear()
+                  ? { year: "numeric" }
+                  : {}),
               });
       const arr = map.get(label) ?? [];
       arr.push(r);
@@ -616,6 +619,7 @@ function HistoryView() {
           return (
             <button
               key={f.id}
+              type="button"
               onClick={() => setFilter(f.id)}
               aria-pressed={active}
               className={cx(

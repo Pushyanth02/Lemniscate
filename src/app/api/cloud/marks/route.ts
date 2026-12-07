@@ -58,6 +58,12 @@ export async function POST(req: NextRequest) {
     if (err instanceof ApiAuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    if (err instanceof Error && err.message === "FORBIDDEN_MARK_ACCESS") {
+      return NextResponse.json(
+        { error: "You do not have permission to modify this mark" },
+        { status: 403 },
+      );
+    }
     return NextResponse.json(
       { error: "Unable to save mark" },
       { status: 500 },

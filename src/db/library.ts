@@ -1,5 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
-import { db } from "./index.ts";
+import { db } from "./index";
 import {
   annotations,
   bookChapters,
@@ -8,7 +8,7 @@ import {
   readingLogs,
   stories,
   type StoredChunk,
-} from "./schema.ts";
+} from "./schema";
 
 export interface UpsertBookInput {
   id: string;
@@ -359,26 +359,39 @@ export async function upsertUserBookmark(
   },
 ) {
   try {
-    const [book] = await db
-      .select({ id: books.id })
-      .from(books)
-      .where(and(eq(books.id, input.bookId), eq(books.userUid, userUid)));
-    if (!book) return null;
+    return await db.transaction(async (tx) => {
+      const [book] = await tx
+        .select({ id: books.id })
+        .from(books)
+        .where(and(eq(books.id, input.bookId), eq(books.userUid, userUid)));
+      if (!book) return null;
 
-    const [saved] = await db
-      .insert(bookmarks)
-      .values({ ...input, userUid })
-      .onConflictDoUpdate({
-        target: bookmarks.id,
-        set: {
-          chunkIndex: input.chunkIndex,
-          label: input.label,
-          note: input.note,
-        },
-      })
-      .returning();
-    return saved;
+      const [existing] = await tx
+        .select({ userUid: bookmarks.userUid })
+        .from(bookmarks)
+        .where(eq(bookmarks.id, input.id));
+      if (existing && existing.userUid !== userUid) {
+        throw new Error("FORBIDDEN_MARK_ACCESS");
+      }
+
+      const [saved] = await tx
+        .insert(bookmarks)
+        .values({ ...input, userUid })
+        .onConflictDoUpdate({
+          target: bookmarks.id,
+          set: {
+            chunkIndex: input.chunkIndex,
+            label: input.label,
+            note: input.note,
+          },
+        })
+        .returning();
+      return saved;
+    });
   } catch (err) {
+    if (err instanceof Error && err.message === "FORBIDDEN_MARK_ACCESS") {
+      throw err;
+    }
     console.error("Cloud SQL upsert bookmark failed:", err);
     throw new Error("Database operation failed");
   }
@@ -410,29 +423,42 @@ export async function upsertUserAnnotation(
   },
 ) {
   try {
-    const [book] = await db
-      .select({ id: books.id })
-      .from(books)
-      .where(and(eq(books.id, input.bookId), eq(books.userUid, userUid)));
-    if (!book) return null;
+    return await db.transaction(async (tx) => {
+      const [book] = await tx
+        .select({ id: books.id })
+        .from(books)
+        .where(and(eq(books.id, input.bookId), eq(books.userUid, userUid)));
+      if (!book) return null;
 
-    const [saved] = await db
-      .insert(annotations)
-      .values({ ...input, userUid })
-      .onConflictDoUpdate({
-        target: annotations.id,
-        set: {
-          chunkIndex: input.chunkIndex,
-          startOffset: input.startOffset,
-          endOffset: input.endOffset,
-          text: input.text,
-          note: input.note,
-          color: input.color,
-        },
-      })
-      .returning();
-    return saved;
+      const [existing] = await tx
+        .select({ userUid: annotations.userUid })
+        .from(annotations)
+        .where(eq(annotations.id, input.id));
+      if (existing && existing.userUid !== userUid) {
+        throw new Error("FORBIDDEN_MARK_ACCESS");
+      }
+
+      const [saved] = await tx
+        .insert(annotations)
+        .values({ ...input, userUid })
+        .onConflictDoUpdate({
+          target: annotations.id,
+          set: {
+            chunkIndex: input.chunkIndex,
+            startOffset: input.startOffset,
+            endOffset: input.endOffset,
+            text: input.text,
+            note: input.note,
+            color: input.color,
+          },
+        })
+        .returning();
+      return saved;
+    });
   } catch (err) {
+    if (err instanceof Error && err.message === "FORBIDDEN_MARK_ACCESS") {
+      throw err;
+    }
     console.error("Cloud SQL upsert annotation failed:", err);
     throw new Error("Database operation failed");
   }
@@ -465,33 +491,35 @@ export async function upsertUserStory(
   },
 ) {
   try {
-    const [existing] = await db
-      .select({ userUid: stories.userUid })
-      .from(stories)
-      .where(eq(stories.id, input.id));
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ userUid: stories.userUid })
+        .from(stories)
+        .where(eq(stories.id, input.id));
 
-    if (existing && existing.userUid !== userUid) {
-      throw new Error("FORBIDDEN_STORY_ACCESS");
-    }
+      if (existing && existing.userUid !== userUid) {
+        throw new Error("FORBIDDEN_STORY_ACCESS");
+      }
 
-    const [saved] = await db
-      .insert(stories)
-      .values({ ...input, userUid })
-      .onConflictDoUpdate({
-        target: stories.id,
-        set: {
-          sourceDocumentId: input.sourceDocumentId,
-          title: input.title,
-          mode: input.mode,
-          body: input.body,
-          status: input.status,
-          progress: input.progress,
-          step: input.step,
-          error: input.error,
-        },
-      })
-      .returning();
-    return saved;
+      const [saved] = await tx
+        .insert(stories)
+        .values({ ...input, userUid })
+        .onConflictDoUpdate({
+          target: stories.id,
+          set: {
+            sourceDocumentId: input.sourceDocumentId,
+            title: input.title,
+            mode: input.mode,
+            body: input.body,
+            status: input.status,
+            progress: input.progress,
+            step: input.step,
+            error: input.error,
+          },
+        })
+        .returning();
+      return saved;
+    });
   } catch (err) {
     if (err instanceof Error && err.message === "FORBIDDEN_STORY_ACCESS") {
       throw err;

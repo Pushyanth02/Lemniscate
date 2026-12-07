@@ -54,7 +54,8 @@ export function CoverArt({
   showInitial?: boolean;
 }) {
   const coverSrc = resolveCoverImage(doc.coverImage);
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = coverSrc !== null && failedSrc === coverSrc;
 
   return (
     <div
@@ -73,7 +74,7 @@ export function CoverArt({
             referrerPolicy="no-referrer"
             loading="lazy"
             decoding="async"
-            onError={() => setFailed(true)}
+            onError={() => setFailedSrc(coverSrc)}
             className="absolute inset-0 w-full h-full object-cover"
           />
           <div

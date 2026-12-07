@@ -9,7 +9,7 @@
 export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Where are my documents stored?",
-    a: "On this device, and nowhere else. Lemniscate keeps your library in your browser's IndexedDB storage — no server, no account, no upload. A full backup can be exported (and restored) at any time from Settings, and erasing the room erases everything.",
+    a: "In your browser's local IndexedDB storage by default — you can read with no account and no upload. If you optionally sign in with Google, Lemniscate syncs your private library, bookmarks, annotations, drafts, and reading progress across devices. A full backup can also be exported or restored anytime from Settings.",
   },
   {
     q: "Do I need an AI key to use it?",
@@ -29,6 +29,6 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "What does it cost?",
-    a: "Lemniscate is free, with no account and no tracking. The model catalogs default to each provider's free tier; if you connect your own key, any usage is between you and that provider.",
+    a: "Lemniscate is free, with no tracking and no account required. Optional Google Sign-In enables cloud sync across devices. Model catalogs default to each provider's free tier; if you connect your own key, any usage is between you and that provider.",
   },
 ];

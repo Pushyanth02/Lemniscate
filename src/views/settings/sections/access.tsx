@@ -47,6 +47,7 @@ export function AccessSection() {
             {UI_SCALES.map((s) => (
               <button
                 key={s}
+                type="button"
                 onClick={() => setPrefs({ uiScale: s })}
                 aria-pressed={prefs.uiScale === s}
                 className={cx(
@@ -90,6 +91,7 @@ export function AccessSection() {
             {(["normal", "high"] as const).map((c) => (
               <button
                 key={c}
+                type="button"
                 onClick={() => setReader({ contrast: c })}
                 aria-pressed={rs.contrast === c}
                 className={cx(

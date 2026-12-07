@@ -42,6 +42,7 @@ export function Shelf({
             </h2>
           </div>
           <button
+            type="button"
             onClick={onLibrary}
             className="group inline-flex items-center gap-2 text-sm font-body text-mist-400 hover:text-gold-300 transition-colors min-h-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/70 rounded-lg"
           >

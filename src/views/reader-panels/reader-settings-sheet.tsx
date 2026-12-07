@@ -12,7 +12,7 @@ import {
   Slider,
   Toggle,
 } from "../../components/ui";
-import { usePrefs, useShallow } from "../../lib/store";
+import { defaultReader, usePrefs, useShallow } from "../../lib/store";
 import type { ReaderFontId } from "../../lib/types";
 import { ACCENTS } from "../../lib/accents";
 import { cx } from "../../lib/utils";
@@ -168,20 +168,22 @@ export function ReaderSettingsSheet({
             Accent
           </h3>
           <div
-            className="flex gap-3"
+            className="flex flex-wrap gap-3"
             role="radiogroup"
             aria-label="Accent color"
           >
             {ACCENTS.map((a) => (
               <button
                 key={a.id}
+                type="button"
+                data-swatch="true"
                 role="radio"
                 aria-checked={rs.accent === a.id}
                 aria-label={a.label}
                 title={a.label}
                 onClick={() => setReader({ accent: a.id })}
                 className={cx(
-                  "w-9 h-9 rounded-full border-2 transition-transform press",
+                  "w-9 h-9 shrink-0 rounded-full border-2 transition-transform press",
                   rs.accent === a.id
                     ? "border-mist-100 scale-110 shadow-[0_0_12px_var(--acc-glow)]"
                     : "border-transparent hover:scale-105",
@@ -242,22 +244,7 @@ export function ReaderSettingsSheet({
         <Button
           variant="outline"
           className="w-full"
-          onClick={() =>
-            setReader({
-              fontFamily: "literata",
-              fontSize: 18,
-              lineHeight: 1.7,
-              letterSpacing: 0,
-              width: 68,
-              theme: "dark",
-              focusMode: false,
-              accent: "gold",
-              contrast: "normal",
-              motion: true,
-              animSpeed: 1,
-              kbdHints: true,
-            })
-          }
+          onClick={() => setReader(defaultReader)}
         >
           <ArrowCounterClockwise className="w-4 h-4" />
           Reset to defaults

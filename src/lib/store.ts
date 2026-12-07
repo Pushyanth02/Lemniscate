@@ -114,7 +114,7 @@ export const defaultPrefs: Prefs = {
   seeded: false,
   aiRefine: true,
   aiRefineConsent: "ask",
-  profile: { name: "", color: "gold" },
+  profile: { name: "", color: "#d4a853" },
   readingGoal: DEFAULT_READING_GOAL,
   collections: ["Currently Reading", "Classics", "Research"],
   companionPresets: DEFAULT_COMPANION_PRESETS,
@@ -243,6 +243,53 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (!VALID_READER_FONTS.has(merged.reader.fontFamily)) {
     merged.reader.fontFamily = "literata";
   }
+  // harden reader numeric/enum settings against hand-edited storage or restores
+  merged.reader.fontSize = Math.min(
+    26,
+    Math.max(14, Math.round(Number(merged.reader.fontSize) || defaultReader.fontSize)),
+  );
+  const lh = Number(merged.reader.lineHeight);
+  merged.reader.lineHeight = Number.isFinite(lh)
+    ? Math.min(2.2, Math.max(1.3, Math.round(lh * 20) / 20))
+    : defaultReader.lineHeight;
+  const ls = Number(merged.reader.letterSpacing);
+  merged.reader.letterSpacing = Number.isFinite(ls)
+    ? Math.min(25, Math.max(0, Math.round(ls)))
+    : defaultReader.letterSpacing;
+  merged.reader.width = Math.min(
+    92,
+    Math.max(48, Math.round(Number(merged.reader.width) || defaultReader.width)),
+  );
+  if (
+    merged.reader.theme !== "dark" &&
+    merged.reader.theme !== "sepia" &&
+    merged.reader.theme !== "light" &&
+    merged.reader.theme !== "slate"
+  ) {
+    merged.reader.theme = defaultReader.theme;
+  }
+  merged.reader.contrast = merged.reader.contrast === "high" ? "high" : "normal";
+  merged.reader.focusMode = merged.reader.focusMode === true;
+  merged.reader.motion = merged.reader.motion !== false;
+  merged.reader.kbdHints = merged.reader.kbdHints !== false;
+  const speed = Number(merged.reader.animSpeed);
+  merged.reader.animSpeed = Number.isFinite(speed)
+    ? Math.min(1.5, Math.max(0.5, Math.round(speed * 20) / 20))
+    : defaultReader.animSpeed;
+
+  // sanitize profile name and hex color
+  const rawName = typeof merged.profile?.name === "string" ? merged.profile.name : "";
+  const rawColor = typeof merged.profile?.color === "string" ? merged.profile.color.trim() : "";
+  merged.profile = {
+    name: rawName.slice(0, 24),
+    color: /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "#d4a853",
+  };
+  merged.dailyQuota = Math.min(
+    2000,
+    Math.max(10, Math.round(Number(merged.dailyQuota) || defaultPrefs.dailyQuota)),
+  );
+  merged.ring = merged.ring === "strong" ? "strong" : "normal";
+
   // harden the provider field against hand-edited storage
   if (!VALID_PROVIDERS.has(merged.provider)) merged.provider = "openrouter";
   // accent ids: only catalog members survive a hand edit
@@ -429,7 +476,7 @@ interface NavState {
   /** Optional target paragraph index queued by Command Palette search jump. */
   pendingChunk: number | null;
   go: (view: View, opts?: { docId?: string | null; sub?: string | null }) => void;
-  openDoc: (id: string) => void;
+  openDoc: (id: string, sub?: string | null) => void;
   openDocAt: (id: string, chunkIndex?: number | null) => void;
   consumePendingChunk: () => number | null;
   back: () => void;
@@ -566,9 +613,9 @@ export const useNav = create<NavState>((set, get) => ({
       }
     }
   },
-  openDoc: (id) => {
+  openDoc: (id, sub = null) => {
     set({ pendingChunk: null });
-    get().go("reader", { docId: id });
+    get().go("reader", { docId: id, sub });
   },
   openDocAt: (id, chunkIndex) => {
     set({

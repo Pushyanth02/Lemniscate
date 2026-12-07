@@ -180,6 +180,8 @@ export function ProfileSection({
                 {MONOGRAM_COLORS.map((c) => (
                   <button
                     key={c}
+                    type="button"
+                    data-swatch="true"
                     role="radio"
                     aria-checked={prefs.profile.color === c}
                     aria-label={`Monogram color ${c}`}
@@ -208,11 +210,11 @@ export function ProfileSection({
           Chairs at this desk
         </h2>
         <p className="text-xs text-mist-500 mb-4 leading-relaxed">
-          Lemniscate is local-first: there is no server account. Every record
-          is stamped with an anonymous profile — one chair at this desk — so
-          nothing can be reached from another browser profile. Starting a
-          new chair never orphans the old one: every chair stays listed here
-          and can be returned to.
+          Lemniscate is local-first by default, with optional Google Sign-In
+          for private cloud sync. On this device, every local record is stamped
+          with an anonymous profile — one chair at this desk — so separate
+          browser shelves never mix. Starting a new chair never orphans the old
+          one: every chair stays listed here and can be returned to.
         </p>
         {localStorageBlocked() && (
           <div className="mb-4 rounded-lg border border-gold-700/50 bg-gold-500/10 px-4 py-3 flex items-start gap-2.5">

@@ -59,6 +59,7 @@ export function AppearanceSection() {
             return (
               <button
                 key={m.id}
+                type="button"
                 role="radio"
                 aria-checked={active}
                 onClick={() => {
@@ -113,6 +114,7 @@ export function AppearanceSection() {
             return (
               <button
                 key={a.id}
+                type="button"
                 role="radio"
                 aria-checked={active}
                 title={a.label}

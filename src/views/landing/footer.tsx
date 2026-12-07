@@ -45,6 +45,7 @@ export function LandingFooter({
           ).map(([label, run]) => (
             <button
               key={label}
+              type="button"
               onClick={run}
               className="group relative text-[13px] font-body text-mist-400 hover:text-gold-300 transition-colors inline-flex items-center min-h-7"
             >

@@ -77,7 +77,7 @@ async function callCloudApi<T>(
         ...(init.headers as Record<string, string> | undefined),
       },
     });
-    if (res.status === 503) {
+    if (res.status === 503 || (cloudSqlAvailable === null && res.status >= 500)) {
       cloudSqlAvailable = false;
       return null;
     }
@@ -97,6 +97,39 @@ async function callCloudApi<T>(
   } catch {
     return null;
   }
+}
+
+export interface BookVersionStamp {
+  updatedAt: number;
+  lastReadAt: number | null;
+}
+
+/** Decide whether a remote book should replace the local copy, only update its
+ *  reading progress, or leave local untouched. */
+export function compareRemoteBook(
+  local: BookVersionStamp | undefined,
+  remote: BookVersionStamp,
+): "replace" | "progress-only" | "keep-local" {
+  if (!local || remote.updatedAt > local.updatedAt) return "replace";
+  if (
+    remote.updatedAt === local.updatedAt &&
+    (remote.lastReadAt ?? 0) > (local.lastReadAt ?? 0)
+  ) {
+    return "progress-only";
+  }
+  return "keep-local";
+}
+
+/** Decide whether a local book needs to be pushed to a remote store (either
+ *  missing remotely, edited more recently, or read more recently). */
+export function shouldUploadBook(
+  local: BookVersionStamp,
+  remote: BookVersionStamp | undefined,
+): boolean {
+  if (!remote) return true;
+  if (local.updatedAt > remote.updatedAt) return true;
+  if ((local.lastReadAt ?? 0) > (remote.lastReadAt ?? 0)) return true;
+  return false;
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -506,7 +539,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
   const localContentMap = new Map(localContents.map((c) => [c.id, c]));
 
   // 3. Pull from Cloud SQL PostgreSQL (primary relational book store)
-  const sqlRemoteIds = new Set<string>();
+  const sqlRemoteVersions = new Map<string, BookVersionStamp>();
   const sqlBoot = await callCloudApi<SqlBootstrapResponse>(
     user,
     "/api/cloud/bootstrap",
@@ -516,9 +549,14 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
   if (sqlBoot) {
     usedCloudSql = true;
     for (const remote of sqlBoot.books) {
-      sqlRemoteIds.add(remote.id);
+      const remoteStamp: BookVersionStamp = {
+        updatedAt: remote.updatedAt,
+        lastReadAt: remote.lastReadAt,
+      };
+      sqlRemoteVersions.set(remote.id, remoteStamp);
       const local = localDocMap.get(remote.id);
-      if (!local || remote.updatedAt > local.updatedAt) {
+      const decision = compareRemoteBook(local, remoteStamp);
+      if (decision === "replace") {
         const mergedDoc: DocumentRow = {
           id: remote.id,
           userId: localUserId,
@@ -557,6 +595,16 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           await idbPut("docContent", contentRow);
           localContentMap.set(remote.id, contentRow);
         }
+        downloadedBooks++;
+      } else if (decision === "progress-only" && local) {
+        const mergedDoc: DocumentRow = {
+          ...local,
+          lastReadAt: remote.lastReadAt,
+          readingProgress: remote.readingProgress,
+          lastChunkIndex: remote.lastChunkIndex,
+        };
+        await idbPut("documents", mergedDoc);
+        localDocMap.set(mergedDoc.id, mergedDoc);
         downloadedBooks++;
       }
     }
@@ -614,8 +662,8 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
   }
 
-  // 4. Pull from Cloud Firestore (works both alongside Cloud SQL and standalone on GitHub Pages)
-  const fsRemoteIds = new Set<string>();
+  // 4. Pull from Cloud Firestore (works both alongside Cloud SQL and standalone)
+  const fsRemoteVersions = new Map<string, BookVersionStamp>();
   try {
     const booksPath = `users/${user.uid}/books`;
     const booksSnap = await getDocs(collection(db, "users", user.uid, "books"));
@@ -624,10 +672,17 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     for (const snap of booksSnap.docs) {
       const d = snap.data();
       const id = String(d.id ?? snap.id);
-      fsRemoteIds.add(id);
       const remoteUpdated = Number(d.clientUpdatedAt ?? 0);
+      const remoteLastReadAt =
+        typeof d.lastReadAt === "number" ? d.lastReadAt : null;
+      const remoteStamp: BookVersionStamp = {
+        updatedAt: remoteUpdated,
+        lastReadAt: remoteLastReadAt,
+      };
+      fsRemoteVersions.set(id, remoteStamp);
       const local = localDocMap.get(id);
-      if (!local || remoteUpdated > local.updatedAt) {
+      const decision = compareRemoteBook(local, remoteStamp);
+      if (decision === "replace") {
         const chSnap = await getDocs(
           collection(db, "users", user.uid, "books", id, "chapters"),
         );
@@ -676,7 +731,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           charCount: Number(d.charCount ?? 0),
           createdAt: Number(d.clientCreatedAt ?? Date.now()),
           updatedAt: remoteUpdated || Date.now(),
-          lastReadAt: typeof d.lastReadAt === "number" ? d.lastReadAt : null,
+          lastReadAt: remoteLastReadAt,
           readingProgress: Number(d.readingProgress ?? 0),
           lastChunkIndex: Number(d.lastChunkIndex ?? 0),
           favorite: Boolean(d.favorite),
@@ -694,6 +749,16 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           await idbPut("docContent", contentRow);
           localContentMap.set(id, contentRow);
         }
+        downloadedBooks++;
+      } else if (decision === "progress-only" && local) {
+        const mergedDoc: DocumentRow = {
+          ...local,
+          lastReadAt: remoteLastReadAt,
+          readingProgress: Number(d.readingProgress ?? local.readingProgress),
+          lastChunkIndex: Number(d.lastChunkIndex ?? local.lastChunkIndex),
+        };
+        await idbPut("documents", mergedDoc);
+        localDocMap.set(id, mergedDoc);
         downloadedBooks++;
       }
     }
@@ -768,13 +833,17 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
   }
 
-  // 5. Upload local books missing from either Cloud SQL or Firestore
+  // 5. Upload local books missing from or newer than either Cloud SQL or Firestore
   for (const docRow of localDocMap.values()) {
     const content = localContentMap.get(docRow.id);
     const chapters = content?.chapters ?? [];
+    const localStamp: BookVersionStamp = {
+      updatedAt: docRow.updatedAt,
+      lastReadAt: docRow.lastReadAt,
+    };
     let uploadedThis = false;
 
-    if (usedCloudSql && !sqlRemoteIds.has(docRow.id)) {
+    if (usedCloudSql && shouldUploadBook(localStamp, sqlRemoteVersions.get(docRow.id))) {
       const saved = await callCloudApi(user, "/api/cloud/books", {
         method: "POST",
         body: JSON.stringify({ ...docRow, chapters }),
@@ -782,7 +851,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
       if (saved) uploadedThis = true;
     }
 
-    if (usedFirestore && !fsRemoteIds.has(docRow.id)) {
+    if (usedFirestore && shouldUploadBook(localStamp, fsRemoteVersions.get(docRow.id))) {
       try {
         await upsertFirestoreBook(user, docRow, chapters);
         uploadedThis = true;

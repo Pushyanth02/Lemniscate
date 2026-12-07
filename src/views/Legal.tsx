@@ -30,9 +30,9 @@ const TERMS: Section[] = [
   },
   {
     id: "terms-no-account",
-    title: "No account, no service",
+    title: "Optional account and cloud sync",
     body: [
-      "There is nothing to sign up for. The app has no server that receives your documents, no login, and no user database. You use it as a guest of your own browser.",
+      "You can use Lemniscate without signing in: by default, your library stays in your browser's local storage. If you choose to sign in with Google, your books, chapters, bookmarks, annotations, and drafts can sync to your private cloud account so they follow you across devices.",
     ],
   },
   {
@@ -75,16 +75,17 @@ const TERMS: Section[] = [
 const PRIVACY: Section[] = [
   {
     id: "privacy-device",
-    title: "What stays on this device",
+    title: "What stays on this device — and what syncs",
     body: [
-      "Documents and their chapter contents, annotations, bookmarks, scenes, scene notes, stories, activity and usage records are written to IndexedDB, the browser's local database, under the name lemniscate. Preferences and an anonymous, randomly generated profile ID live in localStorage. Typefaces are bundled with the app and load from this device. None of this is uploaded anywhere by the app itself.",
+      "Documents and their chapter contents, annotations, bookmarks, scenes, scene notes, stories, activity and usage records are written first to IndexedDB, the browser's local database, under the name lemniscate. Preferences and an anonymous local profile ID live in localStorage. Typefaces are bundled with the app and load locally.",
+      "When you stay signed out, none of your library leaves this device. If you opt in to Google Sign-In, Lemniscate authenticates your session via Firebase Authentication and syncs your private library, bookmarks, annotations, drafts, and reading logs to your user-isolated cloud storage (Cloud Firestore and Cloud SQL when configured). Every cloud record is scoped strictly to your authenticated user ID.",
     ],
   },
   {
     id: "privacy-ai",
     title: "AI: what is sent, and when",
     body: [
-      "An AI provider key you enter is held in memory only, never written to storage, and is wiped when the page reloads. There are no network requests at all unless you invoke an AI feature with a key set. When you do, your browser talks directly to that provider — nothing passes through any Lemniscate server, because there isn't one.",
+      "An AI provider key you enter is held in memory only, never written to storage or synced to the cloud, and is wiped when the page reloads. There are no AI network requests unless you invoke an AI feature with a key set. When you do, your browser talks directly to that provider.",
       "What each action sends: asking Luma sends your question, the recent conversation, and excerpts from the current and neighbouring chapters it retrieves as context. Requesting an Ouro study set or a deep analysis sends an excerpt of the chapter or book it studies. Asking Ankaa to write from a source document sends an excerpt of that source plus your prompt. Opening the Scene Atlas with a key sends the chapter's text. Validating a key or listing models sends only the request itself.",
       "Import refinement is the one flow that can send a document's full imported text (up to about 30,000 characters) to the provider, and only after you explicitly agree the first time — a dialog explains exactly what will be sent before anything leaves the device. Declining keeps every import fully local; the choice is revocable in Settings, under AI companions.",
       "Whatever you send to a provider is governed by that provider's own privacy policy. Without a key, or with the network unavailable, the offline Anchor engines serve every feature with zero network requests.",
@@ -94,14 +95,14 @@ const PRIVACY: Section[] = [
     id: "privacy-leaves",
     title: "What leaves the room",
     body: [
-      "Only the AI requests described above, each one started by you. The typefaces are bundled and self-hosted — no fonts load from Google or anywhere else. There are no analytics scripts, no advertising networks, no telemetry, and no tracking cookies.",
+      "Only actions you explicitly initiate: optional cloud sync while signed in with Google, and direct AI provider requests when you configure a session key. The typefaces are bundled and self-hosted. There are no advertising networks, no third-party analytics scripts, and no tracking cookies.",
     ],
   },
   {
     id: "privacy-delete",
     title: "Deleting your data",
     body: [
-      "Settings, under Import & data, offers three distinct actions. Clear this profile's data removes the current profile's documents, annotations and records while leaving other profiles on the device untouched. Erase ALL app data on this device removes every profile's records, the AI artifact cache, and the app's local preferences — nothing of yours survives it. Removing a single other profile deletes just that profile's data. Active background work is cancelled before any deletion so results cannot reappear afterwards.",
+      "Deleting a book, bookmark, annotation, or draft while signed in removes it both locally and from your synced cloud library. Settings, under Import & storage, also offers local cleanup actions: clearing the current profile's data or erasing all local app data on this device. Active background work is cancelled before any deletion so results cannot reappear afterwards.",
     ],
   },
   {
@@ -115,16 +116,16 @@ const PRIVACY: Section[] = [
     id: "privacy-truth",
     title: "The source of truth",
     body: [
-      "This page describes the software as it actually behaves. The definitive record of what the room does, and does not do, is the code running in your browser.",
+      "This page describes Lemniscate v2.0 as it actually behaves. The definitive record of what the room does, and does not do, is the code running in your browser.",
     ],
   },
 ];
 
 const LEADS: Record<TabId, string> = {
   terms:
-    "Lemniscate is reading software that runs entirely in your browser. These terms say what that means for you, in plain words.",
+    "Lemniscate is local-first reading software with optional private cloud sync. These terms say what that means for you, in plain words.",
   privacy:
-    "The short version: no accounts, no analytics, no telemetry, no tracking. Your library lives in this browser and nowhere else.",
+    "The short version: no ads, no analytics, no tracking. Your library stays on this device by default, and only syncs to your private cloud account if you sign in.",
 };
 
 type TabId = "terms" | "privacy";
@@ -215,6 +216,7 @@ export default function Legal() {
             return (
               <button
                 key={t.id}
+                type="button"
                 id={`legal-tab-${t.id}`}
                 role="tab"
                 aria-selected={on}
@@ -256,6 +258,7 @@ export default function Legal() {
                 return (
                   <li key={s.id}>
                     <button
+                      type="button"
                       onClick={() => jump(s.id)}
                       className={cx(
                         "w-full text-left flex items-baseline gap-2.5 rounded-lg py-1.5 pr-2 transition-colors",
@@ -306,7 +309,7 @@ export default function Legal() {
               aria-hidden
             />
             <p className="mt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-paper-ink-soft">
-              Version 1.0 · applies to this copy of the app
+              Version 2.0 · applies to this copy of the app
             </p>
           </header>
 
@@ -350,8 +353,9 @@ export default function Legal() {
           {/* colophon & the way back */}
           <footer className="mt-12 pt-8 border-t border-paper-line text-center">
             <button
+              type="button"
               onClick={() => go("dashboard")}
-              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-body font-medium text-paper-ink-soft hover:text-gold-800 transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-body font-medium text-paper-ink-soft hover:text-paper-ink transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
               Return to the reading room

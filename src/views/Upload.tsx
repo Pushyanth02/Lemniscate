@@ -55,10 +55,8 @@ export default function Upload() {
       setPendingFile: s.setPendingFile,
     })),
   );
-  const { aiRefine, aiRefineConsent, setPrefs, maxUploadMB } = usePrefs(
+  const { setPrefs, maxUploadMB } = usePrefs(
     useShallow((s) => ({
-      aiRefine: s.prefs.aiRefine,
-      aiRefineConsent: s.prefs.aiRefineConsent,
       setPrefs: s.setPrefs,
       maxUploadMB: s.prefs.maxUploadMB,
     })),
@@ -73,7 +71,6 @@ export default function Upload() {
      itself is unaffected). */
   const [consentFor, setConsentFor] = useState<{ id: string; file: File } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const aiOn = aiRefine && aiConfigured();
 
   /* Consume a file handed off from the Landing page. The Landing dropzone /
      hero button sets `pendingFile` on the nav store and navigates here; this
@@ -131,8 +128,13 @@ export default function Upload() {
           await wait(200);
         }
         let refined = false;
-        if (aiOn) {
-          if (aiRefineConsent !== "granted") {
+        const latestPrefs = usePrefs.getState().prefs;
+        const canRefineNow =
+          latestPrefs.aiRefine &&
+          aiConfigured() &&
+          latestPrefs.aiRefineConsent !== "declined";
+        if (canRefineNow) {
+          if (latestPrefs.aiRefineConsent !== "granted") {
             // Pause this import and ask. The queue item is captured so the
             // flow resumes exactly where it stopped once the user answers.
             setConsentFor({ id, file });
@@ -168,7 +170,7 @@ export default function Upload() {
         toast("error", msg);
       }
     },
-    [maxUploadMB, aiOn, aiRefineConsent, update],
+    [maxUploadMB, update],
   );
 
   // Keep a ref to processFile so the pendingFile effect can call it without
@@ -515,7 +517,7 @@ export default function Upload() {
                       onClick={() => {
                         const f = item.file!;
                         setQueue((q) => q.filter((x) => x.id !== item.id));
-                        void processFile(f);
+                        onFiles([f]);
                       }}
                     >
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -623,7 +625,7 @@ export default function Upload() {
             // file through the pipeline again (the whole flow is idempotent
             // and fast to re-parse; consent is now decided).
             setQueue((q) => q.filter((x) => x.id !== item.id));
-            void processFileRef.current(item.file);
+            onFiles([item.file]);
           }}
         />
       )}

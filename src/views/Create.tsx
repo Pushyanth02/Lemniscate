@@ -109,6 +109,7 @@ interface LiveDraft {
   stepIdx: number;
   words: number;
   etaSec: number | null;
+  steps: string[];
   status: "running" | "done" | "failed";
   error?: string;
 }
@@ -122,15 +123,19 @@ export default function Create() {
   // falls back to the grounded Anchor engine (~1,800 words on-device).
   const serverOnline = aiConfigured();
 
-  const { ankaaPresets, activeAnkaaPreset, activePresetByBot, setPrefs } =
+  const { companionPresets, activeAnkaaPreset, activePresetByBot, setPrefs } =
     usePrefs(
       useShallow((s) => ({
-        ankaaPresets: s.prefs.companionPresets.filter((p) => p.bot === "ankaa"),
+        companionPresets: s.prefs.companionPresets,
         activeAnkaaPreset: s.prefs.activePresetByBot.ankaa,
         activePresetByBot: s.prefs.activePresetByBot,
         setPrefs: s.setPrefs,
       })),
     );
+  const ankaaPresets = useMemo(
+    () => companionPresets.filter((p) => p.bot === "ankaa"),
+    [companionPresets],
+  );
   const [imgFailed, setImgFailed] = useState(false);
 
   const [mode, setMode] = useState<AnkaaMode>("continue");
@@ -154,15 +159,15 @@ export default function Create() {
     () => detectDepth(prompt, sourceDoc),
     [prompt, sourceDoc],
   );
-  const steps = useMemo(() => ankaaSteps(depth), [depth]);
   const readyDocs = (docsQ.data ?? []).filter((d) => d.status === "ready");
   const running = live?.status === "running";
   const anchors = useMemo(() => extractAnchors(prompt), [prompt]);
 
   const generate = async () => {
     if (running) return;
-    // Capture depth at dispatch time — the live job keeps its own snapshot.
+    // Capture depth and step labels at dispatch time — the live job keeps its own snapshot.
     const runDepth = depth;
+    const runSteps = ankaaSteps(runDepth);
     const modeMeta = MODES.find((m) => m.id === mode);
     const promptTitle =
       prompt.trim().length > 52
@@ -190,6 +195,7 @@ export default function Create() {
       stepIdx: 0,
       words: 0,
       etaSec: null,
+      steps: runSteps,
       status: "running",
     });
 
@@ -198,7 +204,7 @@ export default function Create() {
       bot: "ankaa",
       kind: mode,
       documentId: sourceDoc?.id ?? null,
-      steps,
+      steps: runSteps,
       run: async (report) => {
         const started = performance.now();
         // Join metadata + chapters at job start (the v5 content split):
@@ -213,7 +219,7 @@ export default function Create() {
           full,
           (stepIdx, _fraction, words) => {
             const elapsed = (performance.now() - started) / 1000;
-            const overall = (stepIdx + _fraction) / steps.length;
+            const overall = (stepIdx + _fraction) / runSteps.length;
             const eta =
               overall > 0.06
                 ? Math.max(1, Math.round((elapsed / overall) * (1 - overall)))
@@ -225,7 +231,7 @@ export default function Create() {
                 : l,
             );
             void patchStory(story.id, {
-              step: steps[stepIdx],
+              step: runSteps[stepIdx],
               progress: Math.round(overall * 100),
             });
           },
@@ -563,7 +569,7 @@ export default function Create() {
                 value={
                   live.status === "done"
                     ? 100
-                    : (live.stepIdx / steps.length) * 100
+                    : (live.stepIdx / Math.max(1, live.steps.length)) * 100
                 }
                 tone={live.status === "done" ? "ok" : "gold"}
                 className={
@@ -578,13 +584,15 @@ export default function Create() {
               >
                 {live.status === "done"
                   ? 100
-                  : Math.round((live.stepIdx / steps.length) * 100)}
+                  : Math.round(
+                      (live.stepIdx / Math.max(1, live.steps.length)) * 100,
+                    )}
                 %
               </span>
             </div>
 
             <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 mb-4">
-              {steps.map((s, i) => {
+              {live.steps.map((s, i) => {
                 const state =
                   live.status === "done" || i < live.stepIdx
                     ? "done"
@@ -647,8 +655,12 @@ export default function Create() {
                   variant="ghost"
                   size="sm"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(current.body);
-                    toast("success", "Draft copied to clipboard.");
+                    try {
+                      await navigator.clipboard.writeText(current.body);
+                      toast("success", "Draft copied to clipboard.");
+                    } catch {
+                      toast("error", "Clipboard access was denied.");
+                    }
                   }}
                 >
                   <CopySimple className="w-3.5 h-3.5" />
@@ -844,8 +856,12 @@ export default function Create() {
                 variant="ghost"
                 size="sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(preview.body);
-                  toast("success", "Copied.");
+                  try {
+                    await navigator.clipboard.writeText(preview.body);
+                    toast("success", "Copied.");
+                  } catch {
+                    toast("error", "Clipboard access was denied.");
+                  }
                 }}
               >
                 <CopySimple className="w-3.5 h-3.5" />

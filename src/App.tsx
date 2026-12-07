@@ -140,7 +140,7 @@ export default function App() {
       : view;
 
   const pageContent = (
-    <ErrorBoundary>
+    <ErrorBoundary key={pageKey}>
       <AnimatePresence mode="wait">
         <PageFade id={pageKey} key={pageKey}>
           <Suspense fallback={<PageLoader />}>

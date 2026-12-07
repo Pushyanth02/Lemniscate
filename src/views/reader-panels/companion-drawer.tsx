@@ -72,6 +72,7 @@ export function CompanionDrawer({
         aria-hidden={tab !== "luma"}
       >
         <LumaChat
+          key={doc.id}
           doc={doc}
           chapterIndex={chapterIndex}
           selection={selection}
@@ -82,13 +83,13 @@ export function CompanionDrawer({
         className={cx("flex flex-col h-full", tab !== "ouro" && "hidden")}
         aria-hidden={tab !== "ouro"}
       >
-        <OuroPanel doc={doc} chapterIndex={chapterIndex} />
+        <OuroPanel key={doc.id} doc={doc} chapterIndex={chapterIndex} />
       </div>
       <div
         className={cx("flex flex-col h-full", tab !== "ankaa" && "hidden")}
         aria-hidden={tab !== "ankaa"}
       >
-        <AnkaaPanel doc={doc} />
+        <AnkaaPanel key={doc.id} doc={doc} />
       </div>
     </>
   );

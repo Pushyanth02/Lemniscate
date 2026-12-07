@@ -222,6 +222,7 @@ export function LumaChat({
   useEffect(
     () => () => {
       if (flushTimer.current != null) window.clearTimeout(flushTimer.current);
+      abortRef.current?.abort();
     },
     [],
   );
@@ -350,8 +351,8 @@ export function LumaChat({
   );
 
   const send = useCallback(
-    async (question: string) => {
-      if (compareMode) {
+    async (question: string, forceSingle = false) => {
+      if (compareMode && !forceSingle) {
         await runCompare(question);
         return;
       }
@@ -422,7 +423,7 @@ export function LumaChat({
     if (!seed || busy) return;
     if (seed.autoSend) {
       if (compareMode) setCompareMode(false);
-      void send(seed.question);
+      void send(seed.question, true);
     } else {
       setInput(seed.question);
     }
@@ -668,10 +669,12 @@ export function LumaChat({
                   {m.text && !streaming && (
                     <>
                       <button
+                        type="button"
                         onClick={() => {
                           void navigator.clipboard
                             .writeText(m.text)
-                            .then(() => toast("success", "Copied to clipboard."));
+                            .then(() => toast("success", "Copied to clipboard."))
+                            .catch(() => toast("error", "Clipboard access was denied."));
                         }}
                         className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-600 hover:text-gold-300 inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                       >
@@ -680,6 +683,7 @@ export function LumaChat({
                       </button>
                       {isLast && !busy && (
                         <button
+                          type="button"
                           onClick={regenerate}
                           className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-600 hover:text-gold-300 inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                         >

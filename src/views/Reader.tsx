@@ -171,7 +171,7 @@ export default function Reader() {
 
   const chunkRefs = useRef(new Map<number, HTMLElement>());
   const saveTimer = useRef<number | null>(null);
-  const initialized = useRef(false);
+  const initializedDocRef = useRef<string | null>(null);
   const ticking = useRef(false);
   const scenesModeRef = useRef(false);
   /* When the reader exits scene mode to jump at a specific chunk (via the
@@ -217,8 +217,20 @@ export default function Reader() {
      not re-trigger on every background refetch that changes the doc object
      identity. */
   useEffect(() => {
-    if (!doc || initialized.current) return;
-    initialized.current = true;
+    if (!doc || !docKey || initializedDocRef.current === docKey) return;
+    // Flush previous book's position before switching to a newly selected doc
+    const prevPos = latestPos.current;
+    if (initializedDocRef.current && prevPos.docKey && prevPos.docKey !== docKey) {
+      void updateProgress(
+        prevPos.docKey,
+        prevPos.chunkIdx,
+        ((prevPos.chunkIdx + 1) / Math.max(1, prevPos.total)) * 100,
+      );
+      stopNarration();
+    }
+    initializedDocRef.current = docKey;
+    setSel(null);
+    setScenesMode(sub === "scenes");
     const queued = consumePendingChunk();
     const rawStart = queued !== null ? queued : doc.lastChunkIndex;
     const start = clamp(rawStart, 0, Math.max(0, total - 1));
@@ -256,7 +268,7 @@ export default function Reader() {
      refetches (which change the doc object identity) can't restart the timer
      into a save→refetch→save loop. */
   useEffect(() => {
-    if (!docKey || !initialized.current) return;
+    if (!docKey || initializedDocRef.current !== docKey) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       void updateProgress(
@@ -277,7 +289,7 @@ export default function Reader() {
   useEffect(
     () => () => {
       const { docKey: dk, chunkIdx: ci, total: t } = latestPos.current;
-      if (dk && initialized.current) {
+      if (dk && initializedDocRef.current === dk) {
         void updateProgress(dk, ci, ((ci + 1) / Math.max(1, t)) * 100);
       }
     },
@@ -294,7 +306,7 @@ export default function Reader() {
 
   /* Jump immediately when Command Palette targets a passage inside the already-open book */
   useEffect(() => {
-    if (!initialized.current || pendingChunk === null || total <= 0) return;
+    if (!docKey || initializedDocRef.current !== docKey || pendingChunk === null || total <= 0) return;
     const target = consumePendingChunk();
     if (target === null) return;
     const clamped = clamp(target, 0, Math.max(0, total - 1));
@@ -304,7 +316,7 @@ export default function Reader() {
     setFlashIdx(clamped);
     window.setTimeout(() => setFlashIdx((cur) => (cur === clamped ? null : cur)), 2400);
     requestAnimationFrame(() => scrollToChunk(clamped, "smooth"));
-  }, [pendingChunk, total, consumePendingChunk, scrollToChunk]);
+  }, [docKey, pendingChunk, total, consumePendingChunk, scrollToChunk]);
 
   /* scroll tracking */
   useEffect(() => {
@@ -615,6 +627,38 @@ export default function Reader() {
     setSel({ gi, start, end: start + selText.length, text: selText });
   }, []);
 
+  /* Touch / mobile selection support: touch handles emit selectionchange
+     without a desktop mouseup. Guard against clearing while user interacts
+     with the annotation popover itself. */
+  useEffect(() => {
+    let t: number | null = null;
+    const onSelectionChange = () => {
+      if (scenesModeRef.current) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.closest('[data-annotation-popover="true"]')) return;
+      if (t !== null) window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        const curActive = document.activeElement as HTMLElement | null;
+        if (curActive?.closest('[data-annotation-popover="true"]')) return;
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+        const range = selection.getRangeAt(0);
+        const startEl =
+          range.startContainer instanceof HTMLElement
+            ? range.startContainer
+            : range.startContainer.parentElement;
+        if (startEl?.closest("[data-gi]")) {
+          onMouseUp();
+        }
+      }, 220);
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", onSelectionChange);
+      if (t !== null) window.clearTimeout(t);
+    };
+  }, [onMouseUp]);
+
   if (docQ.loading || (!!docId && contentQ.loading)) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
@@ -924,6 +968,7 @@ export default function Reader() {
       >
         {scenesMode ? (
           <ScenesView
+            key={doc.id}
             doc={fullDoc ?? { ...doc, contentJson: { chapters } }}
             chapterIndex={chapterIndex}
             onExit={() => setScenesMode(false)}
@@ -1495,7 +1540,8 @@ function AnnotationPopover({
 
   return (
     <div
-      className="fixed z-60 w-[min(92vw,396px)] panel p-4 sm:p-5 shadow-lift rounded-xl animate-[rise_0.3s_cubic-bezier(0.22,1,0.36,1)_both]"
+      data-annotation-popover="true"
+      className="fixed z-60 w-[min(92vw,396px)] max-h-[calc(100vh-24px)] overflow-y-auto panel p-4 sm:p-5 shadow-lift rounded-xl animate-[rise_0.3s_cubic-bezier(0.22,1,0.36,1)_both]"
       /* Centred in pixels, not with translateX(-50%): the rise animation's
          fill-mode transform would override a centering transform. */
       style={{ left: "calc(50% - min(46vw, 198px))", top }}
@@ -1612,6 +1658,8 @@ function AnnotationPopover({
           {(Object.keys(SWATCH) as AnnotationColor[]).map((c) => (
             <button
               key={c}
+              type="button"
+              data-swatch="true"
               role="radio"
               aria-checked={color === c}
               aria-label={`${c} highlight`}

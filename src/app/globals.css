@@ -652,11 +652,11 @@ html, body {
 }
 
 @media (hover: none) and (pointer: coarse) {
-  button:not([role="switch"]), [role="button"], [role="menuitem"], [role="tab"] {
+  button:not([role="switch"]):not([data-swatch="true"]), [role="button"], [role="menuitem"], [role="tab"] {
     min-height: 44px;
   }
 }
-[data-touch="large"] button:not([role="switch"]),
+[data-touch="large"] button:not([role="switch"]):not([data-swatch="true"]),
 [data-touch="large"] [role="button"],
 [data-touch="large"] [role="menuitem"],
 [data-touch="large"] [role="tab"],

@@ -319,6 +319,7 @@ export function Toggle({
         )}
       </span>
       <button
+        type="button"
         role="switch"
         aria-checked={checked}
         aria-label={label}
@@ -476,6 +477,7 @@ export function Segmented<T extends string>({
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           role="tab"
           title={o.title}
           aria-selected={value === o.value}
@@ -512,6 +514,7 @@ export function Tabs({
       {tabs.map((t) => (
         <button
           key={t.id}
+          type="button"
           role="tab"
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
@@ -610,6 +613,7 @@ export function Menu({
             {items.map((it) => (
               <button
                 key={it.label}
+                type="button"
                 role="menuitem"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -931,6 +935,7 @@ function ToastRow({
       )}
       <p className="text-sm text-mist-200 leading-snug flex-1">{msg}</p>
       <button
+        type="button"
         aria-label="Dismiss notification"
         onClick={onDismiss}
         className="text-mist-600 hover:text-mist-300 transition-colors"

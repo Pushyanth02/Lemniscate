@@ -27,6 +27,7 @@ export function CacheStats() {
           Cached AI artifacts
         </p>
         <button
+          type="button"
           onClick={refresh}
           className="text-[11px] font-body font-medium text-gold-400 hover:text-gold-300 transition-colors"
         >

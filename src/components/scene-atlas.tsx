@@ -781,6 +781,15 @@ export function SceneNoteField({
   const timer = useRef<number | null>(null);
   const savedTimer = useRef<number | null>(null);
   const lastSaved = useRef(initial);
+  const latestValueRef = useRef(initial);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  useEffect(() => {
+    setValue(initial);
+    lastSaved.current = initial;
+    latestValueRef.current = initial;
+  }, [initial]);
 
   // Flush a pending debounced save on unmount — leaving mid-edit must not
   // lose the reader's words.
@@ -788,19 +797,23 @@ export function SceneNoteField({
     () => () => {
       if (timer.current) window.clearTimeout(timer.current);
       if (savedTimer.current) window.clearTimeout(savedTimer.current);
-      if (value.trim() !== lastSaved.current) onSave(value);
+      const current = latestValueRef.current;
+      if (current.trim() !== lastSaved.current.trim()) {
+        lastSaved.current = current;
+        onSaveRef.current(current);
+      }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
   const onChange = (v: string): void => {
     setValue(v);
+    latestValueRef.current = v;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       if (v.trim() !== lastSaved.current.trim()) {
         lastSaved.current = v;
-        onSave(v);
+        onSaveRef.current(v);
         setSaved(true);
         if (savedTimer.current) window.clearTimeout(savedTimer.current);
         savedTimer.current = window.setTimeout(() => setSaved(false), 1800);

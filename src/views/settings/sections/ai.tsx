@@ -186,6 +186,7 @@ export function AiSection() {
             return (
               <button
                 key={p.id}
+                type="button"
                 role="radio"
                 aria-checked={active}
                 onClick={() => switchProvider(p.id)}

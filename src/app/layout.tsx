@@ -50,7 +50,7 @@ const structuredData = {
         url: `${SITE_URL}/icon.svg`,
       },
       description:
-        "Maker of the Lemniscate local-first AI reading room. No accounts, no tracking; documents stay on the reader's device.",
+        "Maker of the Lemniscate local-first AI reading room with optional private Google cloud sync and zero tracking.",
     },
     {
       "@type": "WebSite",

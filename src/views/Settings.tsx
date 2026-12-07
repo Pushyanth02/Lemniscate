@@ -70,6 +70,7 @@ export default function Settings() {
             return (
               <button
                 key={s.id}
+                type="button"
                 onClick={() => nav.go("settings", { sub: s.id })}
                 aria-current={active ? "true" : undefined}
                 className={cx(

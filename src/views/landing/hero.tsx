@@ -77,7 +77,7 @@ export function Hero({
             </HeroReveal>
             <HeroReveal delay={0.16}>
               <p className="mt-6 text-[11px] font-mono tracking-[0.14em] uppercase text-mist-500">
-                No account · Stored on device · Offline capable
+                Local-first · Optional cloud sync · Offline capable
               </p>
             </HeroReveal>
           </div>

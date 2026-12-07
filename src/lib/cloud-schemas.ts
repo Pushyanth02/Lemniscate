@@ -9,6 +9,18 @@ export const safeIdSchema = z
     "Invalid identifier",
   );
 
+const PRESET_COVER_RE = /^preset:[a-z0-9-]+$/i;
+const DATA_IMAGE_RE =
+  /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+export const coverImageSchema = z
+  .string()
+  .max(400_000)
+  .refine(
+    (v) => PRESET_COVER_RE.test(v) || DATA_IMAGE_RE.test(v),
+    "Cover image must be a preset identifier or base64 raster image",
+  );
+
 export const sourceTypeSchema = z.enum([
   "pdf",
   "epub",
@@ -60,7 +72,7 @@ export const upsertBookSchema = z.object({
   summary: z.string().max(30_000).nullable().default(null),
   language: z.string().max(24).default("en"),
   coverGradient: z.string().max(320).default(""),
-  coverImage: z.string().max(400_000).nullable().optional(),
+  coverImage: coverImageSchema.nullable().optional(),
   chapterCount: z.number().int().min(0).max(5_000).default(0),
   wordCount: z.number().int().min(0).max(50_000_000).default(0),
   charCount: z.number().int().min(0).max(300_000_000).default(0),
@@ -80,7 +92,7 @@ export const patchBookSchema = z.object({
   author: z.string().max(240).optional(),
   summary: z.string().max(30_000).nullable().optional(),
   coverGradient: z.string().max(320).optional(),
-  coverImage: z.string().max(400_000).nullable().optional(),
+  coverImage: coverImageSchema.nullable().optional(),
   readingProgress: z.number().min(0).max(100).optional(),
   lastChunkIndex: z.number().int().min(0).max(1_000_000).optional(),
   favorite: z.boolean().optional(),
