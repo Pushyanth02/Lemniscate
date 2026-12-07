@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "ci": "bun run lint && bun run typecheck && bun test && bun run check:pdf-worker && bun run build",
-    "build": "NEXT_DIST_DIR=.next-build next build",
+    "build": "NEXT_DIST_DIR=.next-build next build --webpack",
     "db:push": "drizzle-kit push --config=src/db/drizzle.config.ts",
     "clean": "rm -rf .next .next-build out",
     "check:pdf-worker": "bun tests/check-pdf-worker.ts",
