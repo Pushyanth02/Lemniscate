@@ -181,11 +181,27 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
     expect(dbSrc).toContain("export function getPool()");
   });
 
-  test("Legal and FAQ copy accurately reflect Lemniscate v2.0", () => {
+  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1", () => {
     const legalSrc = readFileSync(resolve(ROOT, "src/views/Legal.tsx"), "utf8");
-    expect(legalSrc).toContain("Version 2.0");
+    expect(legalSrc).toContain("Version 2.1");
+    expect(legalSrc).toContain("Lemniscate v2.1");
     expect(legalSrc).not.toContain("Version 1.0");
+    expect(legalSrc).not.toContain("Version 2.0");
     expect(legalSrc).not.toContain("hover:text-gold-800");
+
+    const aboutSrc = readFileSync(
+      resolve(ROOT, "src/views/settings/sections/about.tsx"),
+      "utf8",
+    );
+    expect(aboutSrc).toContain("Lemniscate v2.1");
+
+    const readmeSrc = readFileSync(resolve(ROOT, "README.md"), "utf8");
+    expect(readmeSrc).toContain("Version-2.1.0");
+    expect(readmeSrc).toContain("### v2.1");
+
+    const layoutSrc = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
+    expect(layoutSrc).toContain("Lemniscate 2.1");
+    expect(layoutSrc).toContain('softwareVersion: "2.1.0"');
 
     const faqSrc = readFileSync(resolve(ROOT, "src/lib/faq.ts"), "utf8");
     expect(faqSrc).toContain("Google Sign-In");

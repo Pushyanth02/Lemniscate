@@ -5,7 +5,7 @@ import { FAQ_ITEMS } from "../lib/faq";
 
 const SITE_URL = "https://lemniscate02.vercel.app";
 const SITE_DESCRIPTION =
-  "Lemniscate 2.0 is a local-first AI reading room with optional encrypted Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or synced across devices, with BYOK AI companions.";
+  "Lemniscate 2.1 is a local-first AI reading room with optional encrypted Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or synced across devices, with BYOK AI companions.";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -15,6 +15,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#webapp`,
       name: "Lemniscate",
       alternateName: "Lemniscate reading room",
+      softwareVersion: "2.1.0",
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       applicationCategory: "EducationalApplication",

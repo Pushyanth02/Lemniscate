@@ -11,4 +11,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://lemniscate.app/sitemap.xml
+Sitemap: https://lemniscate02.vercel.app/sitemap.xml

@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // =========================================================================
-    // Lemniscate v2.0 Firestore Security Rules
+    // Lemniscate v2.1 Firestore Security Rules
     // Strictly owner-isolated cloud library, chapters, marks, stories & prefs.
     // =========================================================================
 

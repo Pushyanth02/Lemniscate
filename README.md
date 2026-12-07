@@ -4,7 +4,7 @@
 
 ### A local-first AI reading room with optional Cloud SQL & Firebase cloud sync.
 
-[![Version](https://img.shields.io/badge/Version-2.0.0-d9ad52?style=flat-square)](#releases)
+[![Version](https://img.shields.io/badge/Version-2.1.0-d9ad52?style=flat-square)](#releases)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict%20Mode-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.x-000000?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4%20%40theme-38bdf8?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
@@ -52,18 +52,18 @@ When connected to an API key, three dedicated AI companions operate directly in 
   │ Ingestion     │ Client-Side Parsers (pdf.js,  │ Magic Byte  │
   │ Engine        │ JSZip for EPUB/DOCX/PPTX)     │ Validation  │
   ├───────────────┼───────────────────────────────┼─────────────┤
-  │ Persistence   │ IndexedDB (lemniscate)       │ Zero Cloud  │
-  │ Vault         │ Anonymous Identity Partition  │ Databases   │
+  │ Persistence   │ IndexedDB (lemniscate)       │ Optional    │
+  │ Vault         │ + Cloud SQL & Firestore Sync │ Google Auth │
   ├───────────────┼───────────────────────────────┼─────────────┤
   │ Orchestration │ Meridian (Free Model Router)  │ Anchor (100%│
   │ Layer         │ Direct Browser → Provider     │ Offline NLP)│
   ├───────────────┼───────────────────────────────┼─────────────┤
-  │ Reader        │ 8 Editorial Font Stacks       │ Scene View, │
-  │ Runtime       │ 3 Lighting Scopes, Bookmarks  │ Virtualized │
+  │ Reader        │ 8 Editorial Font Stacks       │ Scene Atlas,│
+  │ Runtime       │ 3 Lighting Scopes, Bookmarks  │ Read-Aloud  │
   └───────────────┴───────────────────────────────┴─────────────┘
 ```
 
-1. **Local-First & Sovereign**: Everything runs on the client device. Nothing leaves the browser unless you invoke an AI companion — and the one flow that can send imported text (import refinement) asks first, with an explicit consent gate that can be revoked in Settings.
+1. **Local-First & Sovereign**: Everything works offline in your browser by default. Signing in with Google optionally syncs your books, chapters, bookmarks, highlights, drafts, and reading logs privately to Cloud SQL PostgreSQL and Cloud Firestore. AI calls only happen when you invoke a companion with a session key — and import refinement asks for explicit consent before sending text.
 2. **Zero-Proxy BYOK**: No backend server proxies or middleman servers. The browser communicates directly with whichever provider you connected in Settings (OpenRouter, Gemini, Grok, Groq, Mistral or Cerebras) using a session-scoped in-memory API key.
 3. **Graceful Offline Degradation**: If network drops or no key is provided, the **Anchor** engine seamlessly fulfills companion interactions via extractive algorithms.
 4. **Clean Layered Separation**:
@@ -176,10 +176,10 @@ To ensure safety and reliability, Lemniscate validates all uploaded files using 
   └─────────────────┘
 ```
 
-- **Session-Scoped Memory Keys**: API keys are stored in runtime JavaScript memory only. They are never written to `localStorage`, `IndexedDB`, or server logs. Closing the browser tab destroys the key instantly.
-- **Zero Middleman Proxy**: There are no intermediary `/api/ai` endpoints. Requests flow directly between your browser and the connected provider over TLS.
+- **Session-Scoped Memory Keys**: API keys are stored in runtime JavaScript memory only. They are never written to `localStorage`, `IndexedDB`, cloud storage, or server logs. Closing the browser tab destroys the key instantly.
+- **Zero Middleman AI Proxy**: There are no intermediary `/api/ai` endpoints. AI requests flow directly between your browser and the connected provider over TLS.
 - **Delimiter-Fenced Prompts**: Document excerpts are wrapped in strict `<<<document_content>>>` boundary fences with system-prompt grounding to prevent prompt-injection attacks.
-- **Anonymous Identity**: All local IndexedDB records are stamped with an on-device anonymous session UUID.
+- **Owner-Isolated Cloud Storage**: Optional cloud sync verifies Firebase ID tokens server-side, enforces transactional per-user ownership checks in Cloud SQL and strict owner rules in Firestore, and validates cover images and preferences against allowlists.
 
 ---
 
@@ -224,7 +224,7 @@ Dynamic accent switching (`data-accent="ouro | ankaa | ok"`) dynamically recalib
 
 ### Prerequisites
 
-- **Runtime**: [Bun](https://bun.sh) `>= 1.1` (or Node.js `>= 20`)
+- **Runtime**: [Bun](https://bun.sh) `>= 1.1` and Node.js `>= 22`
 - **Package Manager**: Bun (recommended) or npm/pnpm/yarn
 
 ### 1. Clone & Install
@@ -264,8 +264,8 @@ bun run typecheck
 # Run ESLint validation (0 errors, 0 warnings)
 bun run lint
 
-# Compile the production static export (written to .next-build/, kept
-# separate from the dev server's .next/ via NEXT_DIST_DIR)
+# Compile the production Next.js build via Webpack (written to .next-build/,
+# kept separate from the dev server's .next/ via NEXT_DIST_DIR)
 bun run build
 
 # Remove build artifacts (.next/, .next-build/, out/)
@@ -278,8 +278,8 @@ bun run test
 # Verify the committed pdf.js worker matches the installed pdfjs-dist
 bun run check:pdf-worker
 
-# Run the full local CI gate: lint + typecheck + bun test + production
-# static-export build (the same pipeline as .github/workflows/ci.yml)
+# Run the full local CI gate: lint + typecheck + bun test + check:pdf-worker +
+# production build (the same pipeline as .github/workflows/ci.yml)
 bun run ci
 ```
 
@@ -315,7 +315,7 @@ The repository ships a complete VS Code setup:
 
 ## ✦ Deployment
 
-Lemniscate v2.0 runs as a full-stack **Next.js 16** application on **Vercel** (`https://lemniscate02.vercel.app/`), combining offline-first IndexedDB storage with authenticated Cloud SQL PostgreSQL API routes (`/api/cloud/*`) and Firebase Auth + Cloud Firestore.
+Lemniscate v2.1 runs as a full-stack **Next.js 16** application on **Vercel** (`https://lemniscate02.vercel.app/`), combining offline-first IndexedDB storage with lazy-loaded Cloud SQL PostgreSQL API routes (`/api/cloud/*`) and automatic Firebase Auth + Cloud Firestore sync.
 
 ### Vercel (production)
 
@@ -323,9 +323,9 @@ Lemniscate v2.0 runs as a full-stack **Next.js 16** application on **Vercel** (`
 bunx vercel --prod
 ```
 
-Configure the Cloud SQL variables from `.env.example` (`SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`) in **Vercel → Project Settings → Environment Variables**, and ensure `lemniscate02.vercel.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**.
+Configure the Cloud SQL variables from `.env.example` (`SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`) in **Vercel → Project Settings → Environment Variables** if you want PostgreSQL persistence alongside Firestore, and ensure `lemniscate02.vercel.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**. When Cloud SQL variables are not set, `/api/cloud/*` routes fail closed with HTTP `503` and Lemniscate seamlessly syncs via per-user Cloud Firestore.
 
-`vercel.json` configures production security headers across all routes:
+`vercel.json` builds with `next build --webpack` on Node `22.x` and configures production security headers across all routes:
 - `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required for Firebase Google Sign-In popups)
 - Strict `Content-Security-Policy` pinned to Firebase Auth, Cloud Firestore, and the six BYOK AI providers
 - `Cache-Control: no-store` on `/api/*`, `no-cache`/`must-revalidate` on `/sw.js`, and immutable one-year caching on `/fonts/*`
@@ -362,6 +362,12 @@ export code path, run in-process).
 ---
 
 ## ✦ Releases
+
+### v2.1 — Full-Stack Audit, Serverless Hardening & Cross-Device Polish (December 2026)
+
+- **Vercel Serverless & Cloud Sync Reliability**: Switched production builds to Webpack (`next build --webpack`), pinned Node `22.x`, and lazy-loaded Cloud SQL and Firebase Admin modules inside `/api/cloud/*` handlers so unconfigured environments return clean HTTP `503` JSON and seamlessly fall back to Firestore cloud sync. Added cross-device `lastReadAt` progress merging when `updatedAt` timestamps tie.
+- **Security & Validation Hardening**: Enforced per-user ownership checks inside database transactions for bookmark, annotation, and story writes (`HTTP 403` on unauthorized modification), restricted cover images to built-in presets or base64 raster images, and clamped persisted reader and profile preferences.
+- **Reader, Writing Desk & Cross-Device UX**: Fixed an infinite render loop on the Writing Desk (`#/create`), added route-keyed error boundary recovery, isolated Reader and companion drawer state when switching books while mounted, added touch-selection support, fixed circular accent swatch wrapping across desktop and mobile, eliminated Library list-view dropdown clipping, and aligned Legal, FAQ, and documentation copy to v2.1.
 
 ### v2.0 — Cloud Library, Editorial Refresh & Vercel Full-Stack (December 2026)
 

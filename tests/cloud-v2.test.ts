@@ -22,7 +22,7 @@ import {
 
 const ROOT = resolve(import.meta.dir, "..");
 
-describe("Lemniscate v2.0 Cloud SQL Schema, Validation & GitHub Pages Readiness", () => {
+describe("Lemniscate v2.1 Cloud SQL Schema, Validation & Vercel Readiness", () => {
   test("Drizzle schema defines all 7 required PostgreSQL tables", () => {
     expect(users).toBeDefined();
     expect(books).toBeDefined();
@@ -142,12 +142,12 @@ describe("Lemniscate v2.0 Cloud SQL Schema, Validation & GitHub Pages Readiness"
     expect(readingLogSchema.safeParse({ dateIso: "bad-date", seconds: 900 }).success).toBe(false);
   });
 
-  test("package.json is upgraded to v2.0.0 with start and db:push scripts", () => {
+  test("package.json is upgraded to v2.1.0 with start and db:push scripts", () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
       version: string;
       scripts: Record<string, string>;
     };
-    expect(pkg.version).toBe("2.0.0");
+    expect(pkg.version).toBe("2.1.0");
     expect(pkg.scripts.start).toBeDefined();
     expect(pkg.scripts["db:push"]).toBeDefined();
     expect(pkg.scripts["build:pages"]).toBeUndefined();

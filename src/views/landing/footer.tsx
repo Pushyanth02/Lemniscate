@@ -66,7 +66,7 @@ export function LandingFooter({
             Documentation lives in Settings → About.
           </p>
           <p className="text-[11px] text-mist-600 font-display tracking-wide">
-            ∞ Read, annotate, create, return.
+            ∞ Lemniscate v2.1 · Read, annotate, create, return.
           </p>
         </div>
       </div>

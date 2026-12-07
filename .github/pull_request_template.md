@@ -1,16 +1,17 @@
 ## Summary
 
-<!-- What changed and why. Link the issue it closes, if any: Closes #N -->
+<!-- What changed and why (Lemniscate v2.1). Link the issue it closes, if any: Closes #N -->
 
 ## Verification
 
 <!-- CI runs all of these on push — run them locally first. -->
 
-- [ ] `bun run lint`
+- [ ] `bun run lint` (code + Firestore security rules)
 - [ ] `bun run typecheck`
 - [ ] `bun test`
-- [ ] `bun run build` (static export emits HTML)
-- [ ] Browser check of the affected view(s) — interactions, not just responses
+- [ ] `bun run check:pdf-worker`
+- [ ] `bun run build` (Next.js 16 Webpack production build)
+- [ ] Browser & responsive check of the affected view(s) — interactions, not just responses
 
 ## Type of change
 

@@ -1,9 +1,9 @@
-/* Lemniscate offline shell — v5 (Lemniscate 2.0 Auth & CSP update).
+/* Lemniscate offline shell — v6 (Lemniscate 2.1 release & cache refresh).
  *
- * v5: cache-generation bump to evict pre-fix CSP headers on returning
- * browsers and ensure /api/* and /__/ auth paths always hit the network.
+ * v6: cache-generation bump for v2.1 branding, Writing Desk & Reader fixes,
+ * and Webpack production chunks; /api/* and /__/ auth paths always hit network.
  */
-const VERSION = "lemniscate-v5";
+const VERSION = "lemniscate-v6";
 
 /* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [
