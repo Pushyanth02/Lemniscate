@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center gap-6 px-6 bg-ink-950"
+      className="min-h-screen flex flex-col items-center justify-center gap-6 px-6 bg-ink-900"
       aria-label="Page not found"
     >
       {/* Lemniscate mark: a hand-drawn infinity in champagne */}
@@ -44,7 +44,7 @@ export default function NotFound() {
 
       <Link
         href="/"
-        className="rounded-full bg-gold-500 text-(--acc-ink) px-7 py-3 font-medium text-sm transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
+        className="rounded-lg bg-gold-500 text-(--acc-ink) px-6 py-2.5 font-medium text-sm transition-colors hover:bg-gold-400"
       >
         Open the reading room
       </Link>

@@ -76,6 +76,13 @@ service cloud.firestore {
       return val is int && val >= 0 && val <= maxVal;
     }
 
+    function isValidStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen))
+        && (val.size() <= 1 || (val[val.size() - 1] is string && val[val.size() - 1].size() <= maxItemLen));
+    }
+
     // -------------------------------------------------------------------------
     // Entity Validators
     // -------------------------------------------------------------------------
@@ -125,7 +132,7 @@ service cloud.firestore {
         && isNonNegInt(data.lastChunkIndex, 1000000)
         && data.favorite is bool
         && isOptionalString(data, 'collection', 120)
-        && (!( 'tags' in data ) || (data.tags is list && data.tags.size() <= 32))
+        && (!( 'tags' in data ) || isValidStringList(data.tags, 32, 64))
         && isNonNegInt(data.clientCreatedAt, 9999999999999)
         && isNonNegInt(data.clientUpdatedAt, 9999999999999)
         && (!( 'lastReadAt' in data ) || data.lastReadAt == null || isNonNegInt(data.lastReadAt, 9999999999999));
@@ -323,8 +330,7 @@ service cloud.firestore {
         && data.ownerId == userId
         && isNonNegInt(data.dailyMinutes, 1440)
         && isNonNegInt(data.weeklyBooks, 100)
-        && data.collections is list
-        && data.collections.size() <= 64
+        && isValidStringList(data.collections, 64, 64)
         && isOptionalString(data, 'readingLogJson', 60000)
         && data.createdAt == request.time
         && data.updatedAt == request.time;
@@ -343,8 +349,7 @@ service cloud.firestore {
         && data.createdAt == existing.createdAt
         && isNonNegInt(data.dailyMinutes, 1440)
         && isNonNegInt(data.weeklyBooks, 100)
-        && data.collections is list
-        && data.collections.size() <= 64
+        && isValidStringList(data.collections, 64, 64)
         && isOptionalString(data, 'readingLogJson', 60000)
         && data.updatedAt == request.time;
     }

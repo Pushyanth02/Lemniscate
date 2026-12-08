@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
 # AI companions may read the public surface (local-first app: no user data is ever served)
 User-agent: GPTBot

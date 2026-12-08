@@ -117,7 +117,7 @@ export function ProfileSection({
                 Sign in with Google
               </Button>
               <span className="text-xs text-mist-500">
-                Optional — your books stay private to your account.
+                Optional &amp; popup-free — your books stay private to your account.
               </span>
             </div>
             {authError && (

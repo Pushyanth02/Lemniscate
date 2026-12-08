@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../../lib/server-auth";
 import { patchBookSchema, safeIdSchema } from "../../../../../lib/cloud-schemas";
+import { MAX_BOOK_PATCH_BYTES, readBoundedJson } from "../../../../../lib/api-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +43,14 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Invalid book id" }, { status: 400 });
     }
 
-    const body: unknown = await req.json().catch(() => null);
-    const parsed = patchBookSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req, MAX_BOOK_PATCH_BYTES);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { error: bodyResult.error },
+        { status: bodyResult.status },
+      );
+    }
+    const parsed = patchBookSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid book update payload" },

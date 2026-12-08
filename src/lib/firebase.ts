@@ -11,9 +11,9 @@ import defaultFirebaseConfig from "../../firebase-applet-config.json";
 
 /**
  * Runtime Firebase web configuration.
- * Prefers NEXT_PUBLIC_FIREBASE_* environment variables when configured (allowing
- * seamless key rotation in Vercel or self-hosted deployments) and falls back to
- * the auto-provisioned firebase-applet-config.json defaults.
+ * Values are injected automatically at build time by `next.config.ts` via
+ * `buildPublicEnv()` (derived from `firebase-applet-config.json`), while still
+ * honoring explicit `NEXT_PUBLIC_FIREBASE_*` overrides for zero-code rotation.
  */
 export function resolveFirebaseWebConfig(
   env: Record<string, string | undefined> = {
@@ -27,6 +27,8 @@ export function resolveFirebaseWebConfig(
     NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
     NEXT_PUBLIC_FIREBASE_DATABASE_ID:
       process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID,
+    NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID:
+      process.env.NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID,
   },
 ) {
   const pick = (key: string, fallback: string) => {
@@ -52,6 +54,10 @@ export function resolveFirebaseWebConfig(
       "NEXT_PUBLIC_FIREBASE_DATABASE_ID",
       defaultFirebaseConfig.firestoreDatabaseId,
     ),
+    oAuthClientId: pick(
+      "NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID",
+      defaultFirebaseConfig.oAuthClientId ?? "",
+    ),
   };
 }
 
@@ -65,6 +71,7 @@ googleAuthProvider.setCustomParameters({ prompt: "select_account" });
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const firebaseProjectId = firebaseConfig.projectId;
 export const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId;
+export const googleOAuthClientId = firebaseConfig.oAuthClientId;
 
 export enum OperationType {
   CREATE = "create",

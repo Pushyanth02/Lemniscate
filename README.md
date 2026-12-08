@@ -1,13 +1,13 @@
 <div align="center">
 
 <a href="https://lemniscate02.vercel.app">
-  <img src="./public/readme-hero.svg" alt="Lemniscate v2.1.1 — Local-First AI Reading Room" width="100%" />
+  <img src="./public/readme-hero.svg" alt="Lemniscate v2.1.2 — Local-First AI Reading Room" width="100%" />
 </a>
 
 <br />
 
 [![Live App](https://img.shields.io/badge/Live%20Reading%20Room-lemniscate02.vercel.app-c9a24b?style=for-the-badge&logo=vercel&logoColor=0d1210)](https://lemniscate02.vercel.app)
-[![Version](https://img.shields.io/badge/Version-2.1.1-17221d?style=for-the-badge&labelColor=c9a24b&color=17221d)](#releases)
+[![Version](https://img.shields.io/badge/Version-2.1.2-17221d?style=for-the-badge&labelColor=c9a24b&color=17221d)](#releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Pushyanth02/Lemniscate/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=efeae0)](https://github.com/Pushyanth02/Lemniscate/actions/workflows/ci.yml)
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.5-0d1210?style=flat-square&logo=next.js&logoColor=efeae0)](https://nextjs.org/)
@@ -15,7 +15,7 @@
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4%20%40theme-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Cloud Sync](https://img.shields.io/badge/Sync-Cloud%20SQL%20%2B%20Firestore-c9a24b?style=flat-square&logo=firebase&logoColor=0d1210)](#deployment)
 [![Zero Proxy BYOK](https://img.shields.io/badge/AI-Direct%20BYOK%20%2B%20Offline%20Anchor-55917e?style=flat-square)](#zero-proxy-ai--security-model)
-[![Security Hardened](https://img.shields.io/badge/Security-v2.1.1%20Hardened-6cbb81?style=flat-square)](#security-hardening-v211)
+[![Security Hardened](https://img.shields.io/badge/Security-v2.1.2%20Hardened-6cbb81?style=flat-square)](#security-hardening-v212)
 
 <p align="center">
   <a href="#overview">Overview</a> •
@@ -106,7 +106,7 @@ graph TD
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                  LEMNISCATE v2.1.1 BROWSER RUNTIME                   │
+│                  LEMNISCATE v2.1.2 BROWSER RUNTIME                   │
 ├────────────────┬─────────────────────────────────┬───────────────────┤
 │ Ingestion      │ pdf.js worker + JSZip XML       │ Magic-Byte & Zip  │
 │ Engine         │ (EPUB, DOCX, PPTX, MD, HTML)    │ Bomb Protection   │
@@ -157,16 +157,16 @@ Lemniscate verifies binary headers and enforces archive decompression budgets (`
            └──► Optional cloud sync verifies Firebase ID tokens + email_verified
 ```
 
-### Security Hardening (v2.1.1)
+### Security Hardening (v2.1.2)
 
+- **Bounded Streaming API Payloads & DB Guards**: Every `/api/cloud/*` write route parses JSON through a streaming byte-budget guard (`readBoundedJson()` returning HTTP `413` on oversized bodies and `400` on malformed JSON), Cloud SQL queries enforce explicit row `LIMIT` caps with `pool.on("error")` idle disconnect protection, and `firestore.rules` enforces list-element type and length checks (`isValidStringList`) on `tags` and `collections`.
+- **Automated Public Env Injection**: `src/lib/public-env.ts` + `next.config.ts` auto-inject `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_VERSION`, and any future `NEXT_PUBLIC_*` variables at build time while strictly excluding private server secrets (`SQL_*`). `.env.example` contains only optional private server-side database credentials.
 - **Strict Visual Metadata Allowlists**: Book cover images accept only curated presets (`preset:*`) or bounded base64 raster images (`jpeg`, `png`, `webp`, `gif`), and cover gradients are validated against a strict CSS gradient/hex allowlist across API schemas, backup restores, cloud sync ingest, and UI render sinks (blocking `url()`, `image-set()`, `var()`, `expression()`, and CSS injection).
 - **Backup & Preference Hygiene**: Backup JSON imports recursively strip `__proto__`, `constructor`, and `prototype` keys, sanitize every restored cover image and gradient, and clamp reader/profile preferences to strict safe bounds.
 - **Owner-Isolated Cloud Persistence**: `/api/cloud/*` routes verify Firebase ID tokens via `firebase-admin`, enforce `email_verified`, execute transactional per-user ownership checks (`HTTP 403` on cross-tenant writes), and fail closed with `HTTP 503` when Cloud SQL is unconfigured. `firestore.rules` denies all unspecified paths by default.
-- **Env-Ready Firebase Config & Key Rotation**: `src/lib/firebase.ts` and `src/lib/firebase-admin.ts` honor `NEXT_PUBLIC_FIREBASE_*` environment variables when set, allowing zero-code Firebase Web API key rotation in Vercel or self-hosted deployments while preserving seamless fallback to `firebase-applet-config.json`.
-- **Full-Stack Security Headers**: Both `vercel.json` and `next.config.ts` send `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy`, and `Cache-Control: no-store` on `/api/*`. Production CSP pins network egress strictly to self, Firebase Auth, Cloud Firestore, and the six BYOK providers.
-- **Clean Dependency Tree**: Resolved transitive `@grpc/grpc-js` security advisories via pinned override (`^1.14.7`).
+- **Full-Stack Security Headers & Zero-Vuln Dependencies**: Both `vercel.json` and `next.config.ts` send HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy`, `/fonts/*` immutable cache headers, `/sw.js` revalidation headers, and `Cache-Control: no-store` on `/api/*`. Pinned overrides (`@grpc/grpc-js` `^1.14.7`, `esbuild` `>=0.25.0`) keep `bun audit` at **0 vulnerabilities**.
 
-See [`.github/SECURITY.md`](./.github/SECURITY.md) and [`security_spec.md`](./security_spec.md) for the complete security architecture and adversarial test matrix.
+See [`.github/SECURITY.md`](./.github/SECURITY.md), [`security_spec.md`](./security_spec.md), and [`AUDIT_REPORT.md`](./AUDIT_REPORT.md) for the complete security architecture and audit ledger.
 
 <p align="center">
   <img src="./public/readme-divider.svg" alt="" width="100%" />
@@ -251,7 +251,7 @@ bun run ci                # Run the entire CI pipeline locally
 
 ## ✦ Deployment
 
-Lemniscate v2.1.1 runs as a full-stack **Next.js 16** app on **Vercel** ([`https://lemniscate02.vercel.app`](https://lemniscate02.vercel.app)) with offline-first IndexedDB, automatic Firebase Auth + Cloud Firestore sync, and optional Cloud SQL PostgreSQL persistence (`/api/cloud/*`).
+Lemniscate v2.1.2 runs as a full-stack **Next.js 16** app on **Vercel** ([`https://lemniscate02.vercel.app`](https://lemniscate02.vercel.app)) with offline-first IndexedDB, automatic Firebase Auth + Cloud Firestore sync, and optional Cloud SQL PostgreSQL persistence (`/api/cloud/*`).
 
 ```bash
 # Deploy to Vercel Production
@@ -273,6 +273,12 @@ bun run build && bun run start
 </p>
 
 ## ✦ Releases
+
+### v2.1.2 — Automated Public Env, Popup-Free Google Sign-In, Delta Sync & PWA Suite (December 2026)
+
+- **Embedded Popup-Free Google Sign-In**: Replaced popup-only sign-in with an embedded sign-in dialog (`src/components/sign-in-modal.tsx`) using popup-free same-tab redirect (`signInWithRedirect` + safe hash restoration) and browser-embedded Google Identity Services / FedCM (`signInWithCredential`), with automatic iframe detection offering a full-tab link when embedded in restrictive previews.
+- **Automated Public Env Injection**: Added `src/lib/public-env.ts` wired into `next.config.ts` to auto-inject `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_VERSION`, and any future `NEXT_PUBLIC_*` environment variables at build time while removing all manual `NEXT_PUBLIC_*` entries from `.env.example`.
+- **Comprehensive 5-Pillar Audit Hardening (`AUDIT_REPORT.md`)**: Enforced streaming HTTP `413`/`400` payload limits across all `/api/cloud/*` write endpoints (`readBoundedJson`), eliminated `esbuild` advisory (`bun audit` → 0 vulnerabilities), moved dev tools to `devDependencies`, added Firestore array-element validation (`isValidStringList`), bounded Cloud SQL/Firestore reads, implemented fingerprint-based delta cloud sync + bi-directional reading-log sync, upgraded `⌘K` Command Palette with full ARIA combobox semantics, and shipped crisp PNG/maskable PWA icons, in-app `PWAInstallButton`, quiet `OfflineNotice`, and service worker `lemniscate-v9`.
 
 ### v2.1.1 — Security Hardening, Env-Ready Firebase Config & Animated Docs (December 2026)
 
@@ -311,5 +317,5 @@ bun run build && bun run start
 Private & proprietary. All rights reserved.
 
 <div align="center">
-  <sub>∞ Lemniscate v2.1.1 · Cloth &amp; Gilt edition · Read, annotate, create, return.</sub>
+  <sub>∞ Lemniscate v2.1.2 · Cloth &amp; Gilt edition · Read, annotate, create, return.</sub>
 </div>

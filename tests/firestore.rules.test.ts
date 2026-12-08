@@ -62,11 +62,12 @@ describe("Firebase Blueprint & Firestore Security Rules (Eight Pillars)", () => 
     expect(rules).toContain("data.createdAt == existing.createdAt");
   });
 
-  test("rules bound all strings, lists, and numeric ranges", () => {
+  test("rules bound all strings, lists (including element types/lengths), and numeric ranges", () => {
     expect(rules).toContain("isStringWithin(data.title, 1, 400)");
     expect(rules).toContain("isStringWithin(data.chunksJson, 2, 600000)");
-    expect(rules).toContain("data.tags.size() <= 32");
-    expect(rules).toContain("data.collections.size() <= 64");
+    expect(rules).toContain("function isValidStringList(val, maxItems, maxItemLen)");
+    expect(rules).toContain("isValidStringList(data.tags, 32, 64)");
+    expect(rules).toContain("isValidStringList(data.collections, 64, 64)");
     expect(rules).toContain("data.readingProgress >= 0");
     expect(rules).toContain("data.readingProgress <= 100");
   });

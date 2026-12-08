@@ -10,9 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import {
+  GoogleAuthProvider,
   getRedirectResult,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
@@ -23,6 +26,15 @@ import {
   type CloudSyncResult,
 } from "../lib/cloud-sync";
 import { toast } from "../lib/store";
+import { SignInModal } from "./sign-in-modal";
+
+const RETURN_HASH_KEY = "lemniscate:auth-return-hash";
+const REDIRECT_PENDING_KEY = "lemniscate:auth-redirect-pending";
+
+/** Validates an in-app SPA hash fragment saved across a sign-in redirect. */
+export function isSafeReturnHash(hash: string): boolean {
+  return !hash.includes("//") && /^#\/[a-zA-Z0-9/_%-]{0,160}$/.test(hash);
+}
 
 export interface AuthContextValue {
   user: User | null;
@@ -31,6 +43,9 @@ export interface AuthContextValue {
   syncing: boolean;
   lastSyncedAt: number | null;
   authError: string | null;
+  signInModalOpen: boolean;
+  openSignInModal: () => void;
+  closeSignInModal: () => void;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<CloudSyncResult | null>;
@@ -44,6 +59,9 @@ const AuthContext = createContext<AuthContextValue>({
   syncing: false,
   lastSyncedAt: null,
   authError: null,
+  signInModalOpen: false,
+  openSignInModal: () => {},
+  closeSignInModal: () => {},
   signInWithGoogle: async () => {},
   signOut: async () => {},
   syncNow: async () => null,
@@ -68,7 +86,7 @@ function formatAuthError(err: unknown): { ignored: boolean; message: string } {
       return {
         ignored: false,
         message:
-          "Your browser blocked the Google sign-in popup. Allow popups for this site and click Sign in again.",
+          "Your browser blocked the sign-in window. Open Lemniscate in a full tab to sign in without popups.",
       };
     case "auth/unauthorized-domain":
       return {
@@ -85,13 +103,13 @@ function formatAuthError(err: unknown): { ignored: boolean; message: string } {
       return {
         ignored: false,
         message:
-          "Google Sign-In could not connect. Check your network or disable ad/tracker blockers for this site, then try again.",
+          "Google Sign-In could not connect. Check your network or disable tracker blockers for this site, then try again.",
       };
     case "auth/internal-error":
       return {
         ignored: false,
         message:
-          "Google Sign-In encountered a browser restriction. Allow popups and third-party cookies for accounts.google.com, then try again.",
+          "Google Sign-In hit a browser storage restriction. Try opening Lemniscate in a standard tab and signing in again.",
       };
     default: {
       const detail =
@@ -111,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
   const lastSyncedUid = useRef<string | null>(null);
   const syncInFlight = useRef<Promise<CloudSyncResult | null> | null>(null);
 
@@ -154,13 +173,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void getRedirectResult(auth).catch((err) => {
-      const formatted = formatAuthError(err);
-      if (!formatted.ignored) {
-        console.error("Google redirect sign-in failed:", err);
-        setAuthError(formatted.message);
+    // Restore the reader's previous SPA route if returning from a same-tab redirect.
+    let hadPendingRedirect = false;
+    try {
+      hadPendingRedirect =
+        sessionStorage.getItem(REDIRECT_PENDING_KEY) === "1";
+      sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+      const savedHash = sessionStorage.getItem(RETURN_HASH_KEY);
+      sessionStorage.removeItem(RETURN_HASH_KEY);
+      if (savedHash && isSafeReturnHash(savedHash) && window.location.hash !== savedHash) {
+        window.location.hash = savedHash;
       }
-    });
+    } catch {
+      /* sessionStorage unavailable */
+    }
+
+    if (hadPendingRedirect) {
+      setSigningIn(true);
+    }
+
+    void getRedirectResult(auth)
+      .then(async (cred) => {
+        if (cred?.user) {
+          lastSyncedUid.current = cred.user.uid;
+          setCloudAuthUser(cred.user);
+          setAuthError(null);
+          setSignInModalOpen(false);
+          toast(
+            "success",
+            `Signed in as ${cred.user.displayName || cred.user.email || "reader"}. Syncing library…`,
+          );
+          await runSync(cred.user, false);
+        }
+      })
+      .catch((err) => {
+        const formatted = formatAuthError(err);
+        if (!formatted.ignored) {
+          console.error("Google redirect sign-in failed:", err);
+          setAuthError(formatted.message);
+          toast("error", formatted.message);
+        }
+      })
+      .finally(() => {
+        if (hadPendingRedirect) {
+          setSigningIn(false);
+        }
+      });
 
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
@@ -169,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (nextUser) {
         setAuthError(null);
+        setSignInModalOpen(false);
         if (lastSyncedUid.current !== nextUser.uid) {
           lastSyncedUid.current = nextUser.uid;
           void runSync(nextUser, true);
@@ -181,7 +240,87 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [runSync]);
 
+  const openSignInModal = useCallback(() => {
+    setAuthError(null);
+    setSignInModalOpen(true);
+  }, []);
+
+  const closeSignInModal = useCallback(() => {
+    setSignInModalOpen(false);
+  }, []);
+
+  /** Default entry point for all "Sign in with Google" buttons: opens the embedded sign-in sheet. */
   const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    setSignInModalOpen(true);
+  }, []);
+
+  /** Primary popup-free flow: same-tab Google sign-in redirect returning to the exact SPA view. */
+  const signInWithRedirectFlow = useCallback(async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      try {
+        if (isSafeReturnHash(window.location.hash)) {
+          sessionStorage.setItem(RETURN_HASH_KEY, window.location.hash);
+        }
+        sessionStorage.setItem(REDIRECT_PENDING_KEY, "1");
+      } catch {
+        /* ignore sessionStorage restriction */
+      }
+      await signInWithRedirect(auth, googleAuthProvider);
+    } catch (err) {
+      try {
+        sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+      } catch {
+        /* ignore */
+      }
+      const formatted = formatAuthError(err);
+      if (!formatted.ignored) {
+        console.error("Google redirect sign-in failed:", err);
+        setAuthError(formatted.message);
+        toast("error", formatted.message);
+      }
+      setSigningIn(false);
+    }
+  }, [signingIn]);
+
+  /** Browser-embedded FedCM / GSI ID-token exchange — zero popups, zero page reload. */
+  const signInWithGoogleIdToken = useCallback(
+    async (idToken: string) => {
+      if (signingIn) return;
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        const credential = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(auth, credential);
+        if (result.user) {
+          lastSyncedUid.current = result.user.uid;
+          setCloudAuthUser(result.user);
+          setSignInModalOpen(false);
+          toast(
+            "success",
+            `Signed in as ${result.user.displayName || result.user.email || "reader"}. Syncing library…`,
+          );
+          await runSync(result.user, false);
+        }
+      } catch (err) {
+        const formatted = formatAuthError(err);
+        if (!formatted.ignored) {
+          console.error("Google embedded sign-in failed:", err);
+          setAuthError(formatted.message);
+          toast("error", formatted.message);
+        }
+      } finally {
+        setSigningIn(false);
+      }
+    },
+    [signingIn, runSync],
+  );
+
+  /** Explicit fallback strictly for embedded preview iframes where Google blocks top-level redirects. */
+  const signInWithPopupFallback = useCallback(async () => {
     if (signingIn) return;
     setSigningIn(true);
     setAuthError(null);
@@ -190,6 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cred.user) {
         lastSyncedUid.current = cred.user.uid;
         setCloudAuthUser(cred.user);
+        setSignInModalOpen(false);
         toast(
           "success",
           `Signed in as ${cred.user.displayName || cred.user.email || "reader"}. Syncing library…`,
@@ -198,10 +338,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       const formatted = formatAuthError(err);
-      if (formatted.ignored) {
-        return;
-      }
-      console.error("Google sign-in failed:", err);
+      if (formatted.ignored) return;
+      console.error("Google sign-in fallback failed:", err);
       setAuthError(formatted.message);
       toast("error", formatted.message);
     } finally {
@@ -246,6 +384,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         syncing,
         lastSyncedAt,
         authError,
+        signInModalOpen,
+        openSignInModal,
+        closeSignInModal,
         signInWithGoogle,
         signOut,
         syncNow,
@@ -253,6 +394,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <SignInModal
+        open={signInModalOpen}
+        signingIn={signingIn}
+        authError={authError}
+        onClose={closeSignInModal}
+        onContinueRedirect={signInWithRedirectFlow}
+        onContinuePopupFallback={signInWithPopupFallback}
+        onGoogleCredential={signInWithGoogleIdToken}
+      />
     </AuthContext.Provider>
   );
 }

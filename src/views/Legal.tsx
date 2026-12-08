@@ -116,7 +116,7 @@ const PRIVACY: Section[] = [
     id: "privacy-truth",
     title: "The source of truth",
     body: [
-      "This page describes Lemniscate v2.1.1 as it actually behaves. The definitive record of what the room does, and does not do, is the code running in your browser.",
+      "This page describes Lemniscate v2.1.2 as it actually behaves. The definitive record of what the room does, and does not do, is the code running in your browser.",
     ],
   },
 ];
@@ -309,7 +309,7 @@ export default function Legal() {
               aria-hidden
             />
             <p className="mt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-paper-ink-soft">
-              Version 2.1.1 · applies to this copy of the app
+              Version 2.1.2 · applies to this copy of the app
             </p>
           </header>
 

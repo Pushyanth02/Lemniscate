@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { upsertBookSchema } from "../../../../lib/cloud-schemas";
+import { MAX_BOOK_PAYLOAD_BYTES, readBoundedJson } from "../../../../lib/api-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,8 +26,14 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireApiAuth(req);
-    const body: unknown = await req.json().catch(() => null);
-    const parsed = upsertBookSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req, MAX_BOOK_PAYLOAD_BYTES);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { error: bodyResult.error },
+        { status: bodyResult.status },
+      );
+    }
+    const parsed = upsertBookSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid book payload" },

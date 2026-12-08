@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiAuthError, requireApiAuth } from "../../../../lib/server-auth";
 import { deleteMarkSchema, upsertMarkSchema } from "../../../../lib/cloud-schemas";
+import {
+  MAX_DELETE_PAYLOAD_BYTES,
+  MAX_MARK_PAYLOAD_BYTES,
+  readBoundedJson,
+} from "../../../../lib/api-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,8 +13,14 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const user = await requireApiAuth(req);
-    const body: unknown = await req.json().catch(() => null);
-    const parsed = upsertMarkSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req, MAX_MARK_PAYLOAD_BYTES);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { error: bodyResult.error },
+        { status: bodyResult.status },
+      );
+    }
+    const parsed = upsertMarkSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid mark payload" },
@@ -71,8 +82,14 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const user = await requireApiAuth(req);
-    const body: unknown = await req.json().catch(() => null);
-    const parsed = deleteMarkSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req, MAX_DELETE_PAYLOAD_BYTES);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { error: bodyResult.error },
+        { status: bodyResult.status },
+      );
+    }
+    const parsed = deleteMarkSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid delete request" },

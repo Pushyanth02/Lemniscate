@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- What changed and why (Lemniscate v2.1.1). Link the issue it closes, if any: Closes #N -->
+<!-- What changed and why (Lemniscate v2.1.2). Link the issue it closes, if any: Closes #N -->
 
 ## Verification
 

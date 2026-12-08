@@ -49,6 +49,7 @@ import { cx, fmtClock, sanitizeCoverGradient } from "../lib/utils";
 import { useAuth } from "./auth-provider";
 import { BrandMark } from "./brand";
 import { Breadcrumbs } from "./breadcrumbs";
+import { OfflineNotice, PWAInstallButton } from "./pwa-controls";
 import { IconBtn, Sheet, Progress } from "./ui";
 
 export function ThemeToggleButton({
@@ -299,6 +300,7 @@ export function WorkspaceShell({
                 </>
               )}
             </button>
+            <PWAInstallButton variant="rail" collapsed={collapsed} />
             <button
               type="button"
               onClick={() => go("settings")}
@@ -357,7 +359,10 @@ export function WorkspaceShell({
                       <span className="block text-[12px] font-medium text-mist-100 truncate">
                         {user.displayName || "Reader"}
                       </span>
-                      <span className="block text-[10px] text-mist-500 truncate">
+                      <span
+                        aria-live="polite"
+                        className="block text-[10px] text-mist-500 truncate"
+                      >
                         {syncing ? "Syncing…" : "Cloud synced"}
                       </span>
                     </span>
@@ -484,6 +489,7 @@ export function WorkspaceShell({
           </header>
         )}
 
+        {!immersive && <OfflineNotice />}
         <main id="main" className="relative z-10 flex-1 flex flex-col min-w-0">
           {children}
         </main>
@@ -722,11 +728,6 @@ export function WorkspaceShell({
       </Sheet>
     </div>
   );
-}
-
-/** Back-compat export if referenced directly */
-export function AppHeader() {
-  return null;
 }
 
 interface PaletteItem {
@@ -1028,6 +1029,14 @@ function SearchOverlay({
     return out;
   }, [searchRes, commands, openDoc, openDocAt]);
 
+  const activeOptionId =
+    items.length > 0 ? `palette-opt-${Math.min(sel, items.length - 1)}` : undefined;
+
+  useEffect(() => {
+    if (!open || !activeOptionId) return;
+    document.getElementById(activeOptionId)?.scrollIntoView({ block: "nearest" });
+  }, [open, activeOptionId]);
+
   const onKey = (e: React.KeyboardEvent) => {
     const total = items.length;
     if (total === 0) return;
@@ -1098,6 +1107,11 @@ function SearchOverlay({
               <MagnifyingGlass className="w-4 h-4 text-gold-500 shrink-0" />
               <input
                 ref={inputRef}
+                role="combobox"
+                aria-expanded={open}
+                aria-controls="palette-listbox"
+                aria-activedescendant={activeOptionId}
+                aria-autocomplete="list"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -1110,14 +1124,24 @@ function SearchOverlay({
               />
               <kbd>esc</kbd>
             </div>
-            <div className="max-h-[60vh] overflow-y-auto p-2">
+            <div
+              id="palette-listbox"
+              role="listbox"
+              aria-label="Search results and commands"
+              className="max-h-[60vh] overflow-y-auto p-2"
+            >
               {grouped.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-mist-500">
                   No books, passages, notes, or commands match “{q}”.
                 </p>
               ) : (
                 grouped.map((g, gi) => (
-                  <div key={g.section} className={gi > 0 ? "mt-2" : undefined}>
+                  <div
+                    key={g.section}
+                    role="group"
+                    aria-label={g.section}
+                    className={gi > 0 ? "mt-2" : undefined}
+                  >
                     <p className="px-3 pt-2 pb-1 text-[11px] font-mono uppercase tracking-[0.14em] text-mist-500 flex items-center justify-between">
                       <span>{g.section}</span>
                       <span className="tabular-nums text-[10px] text-mist-500/80">
@@ -1129,6 +1153,9 @@ function SearchOverlay({
                       return (
                         <button
                           key={item.key}
+                          id={`palette-opt-${idx}`}
+                          role="option"
+                          aria-selected={active}
                           type="button"
                           onMouseEnter={() => setSel(idx)}
                           onClick={() => {

@@ -22,7 +22,7 @@ import {
 
 const ROOT = resolve(import.meta.dir, "..");
 
-describe("Lemniscate v2.1.1 Cloud SQL Schema, Validation & Vercel Readiness", () => {
+describe("Lemniscate v2.1.2 Cloud SQL Schema, Validation & Vercel Readiness", () => {
   test("Drizzle schema defines all 7 required PostgreSQL tables", () => {
     expect(users).toBeDefined();
     expect(books).toBeDefined();
@@ -142,20 +142,27 @@ describe("Lemniscate v2.1.1 Cloud SQL Schema, Validation & Vercel Readiness", ()
     expect(readingLogSchema.safeParse({ dateIso: "bad-date", seconds: 900 }).success).toBe(false);
   });
 
-  test("package.json is upgraded to v2.1.1 with start, db:push scripts, and grpc override", () => {
+  test("package.json is upgraded to v2.1.2 with start, db:push scripts, devDependencies hygiene, and security overrides", () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
       version: string;
       scripts: Record<string, string>;
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
       overrides?: Record<string, string>;
     };
-    expect(pkg.version).toBe("2.1.1");
+    expect(pkg.version).toBe("2.1.2");
     expect(pkg.scripts.start).toBeDefined();
     expect(pkg.scripts["db:push"]).toBeDefined();
     expect(pkg.scripts["build:pages"]).toBeUndefined();
     expect(pkg.overrides?.["@grpc/grpc-js"]).toBeDefined();
+    expect(pkg.overrides?.esbuild).toBeDefined();
+    expect(pkg.dependencies?.["drizzle-kit"]).toBeUndefined();
+    expect(pkg.dependencies?.["@types/pg"]).toBeUndefined();
+    expect(pkg.devDependencies?.["drizzle-kit"]).toBeDefined();
+    expect(pkg.devDependencies?.["@types/pg"]).toBeDefined();
   });
 
-  test("Vercel configuration, CI workflow, security rules, and env example are properly configured", () => {
+  test("Vercel configuration, CI workflow, security rules, and automated public env config are properly configured", () => {
     expect(existsSync(resolve(ROOT, ".github/workflows/ci.yml"))).toBe(true);
     expect(existsSync(resolve(ROOT, ".github/workflows/pages.yml"))).toBe(false);
     expect(existsSync(resolve(ROOT, "scripts/build-pages.mjs"))).toBe(false);
@@ -164,6 +171,7 @@ describe("Lemniscate v2.1.1 Cloud SQL Schema, Validation & Vercel Readiness", ()
     expect(existsSync(resolve(ROOT, "firebase-blueprint.json"))).toBe(true);
     expect(existsSync(resolve(ROOT, "firestore.rules"))).toBe(true);
     expect(existsSync(resolve(ROOT, "security_spec.md"))).toBe(true);
+    expect(existsSync(resolve(ROOT, "AUDIT_REPORT.md"))).toBe(true);
 
     const vercelConfig = readFileSync(resolve(ROOT, "vercel.json"), "utf8");
     const layoutSource = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
@@ -179,8 +187,12 @@ describe("Lemniscate v2.1.1 Cloud SQL Schema, Validation & Vercel Readiness", ()
     const envExample = readFileSync(resolve(ROOT, ".env.example"), "utf8");
     expect(envExample).toContain("SQL_HOST=");
     expect(envExample).toContain("SQL_USER=");
-    expect(envExample).toContain("NEXT_PUBLIC_FIREBASE_API_KEY=");
+    expect(envExample).not.toContain("NEXT_PUBLIC_");
     expect(envExample).not.toContain("DATABASE_URL");
     expect(envExample).not.toContain("GITHUB_PAGES");
+
+    const nextConfigSrc = readFileSync(resolve(ROOT, "next.config.ts"), "utf8");
+    expect(nextConfigSrc).toContain("buildPublicEnv");
+    expect(nextConfigSrc).toContain("env: buildPublicEnv()");
   });
 });

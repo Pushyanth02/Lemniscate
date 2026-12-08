@@ -1,9 +1,10 @@
-/* Lemniscate offline shell — v7 (Lemniscate 2.1.1 security hardening & release).
+/* Lemniscate offline shell — v9 (Lemniscate 2.1.2 release).
  *
- * v7: cache-generation bump for v2.1.1 security hardening, cover sanitization,
- * env-ready Firebase configuration, and branding refresh; /api/* and /__/ auth paths always hit network.
+ * v9: cache-generation bump for automated public env injection, popup-free Google
+ * sign-in modal, delta cloud sync, bounded API limits, and full PNG/maskable PWA icons;
+ * /api/* and /__/ auth paths always hit network.
  */
-const VERSION = "lemniscate-v7";
+const VERSION = "lemniscate-v9";
 
 /* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [
@@ -11,6 +12,7 @@ const IMMUTABLE = [
   /^\/assets\//,
   /^\/fonts\//,
   /^\/pdf\.worker\.min\.mjs$/,
+  /^\/pwa-.*\.png$/,
   /^\/icon\.svg$/,
   /^\/favicon\.svg$/,
   /^\/apple-touch-icon\.png$/,

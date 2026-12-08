@@ -1,8 +1,8 @@
 {
   "name": "lemniscate",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
-  "description": "Lemniscate 2.1.1 — A local-first AI reading room with Cloud SQL & Firebase cloud library sync.",
+  "description": "Lemniscate 2.1.2 — A local-first AI reading room with Cloud SQL & Firebase cloud library sync.",
   "engines": {
     "node": "22.x"
   },
@@ -20,12 +20,9 @@
     "e2e": "bash tests/browser/e2e-journey.sh"
   },
   "dependencies": {
-    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@number-flow/react": "^0.6.2",
     "@phosphor-icons/react": "^2.1.10",
-    "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
-    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
@@ -41,10 +38,13 @@
     "zustand": "^5.0.6"
   },
   "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "26.2.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "fake-indexeddb": "^6.2.5",
@@ -52,6 +52,7 @@
     "typescript": "^5"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "esbuild": ">=0.25.0"
   }
 }

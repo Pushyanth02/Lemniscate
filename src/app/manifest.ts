@@ -4,18 +4,36 @@ export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "Lemniscate — Open the reading room",
     short_name: "Lemniscate",
     description:
-      "Lemniscate 2.1.1 is a local-first AI reading room with optional private Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or across devices with BYOK AI companions.",
+      "Lemniscate 2.1.2 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.",
     start_url: "/",
+    scope: "/",
     display: "standalone",
-    /* Single source of truth for the app's near-black: the viewport
-       themeColor in layout.tsx (#13100a, ink-950 family). */
-    background_color: "#13100a",
-    theme_color: "#13100a",
+    background_color: "#fbf9f5",
+    theme_color: "#fbf9f5",
     categories: ["books", "education", "productivity"],
     icons: [
+      {
+        src: "/pwa-192x192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/pwa-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/pwa-maskable-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
       {
         src: "/icon.svg",
         sizes: "any",

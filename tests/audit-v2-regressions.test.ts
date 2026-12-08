@@ -7,7 +7,7 @@
  *  - Reader / Library / Upload / Legal v2.0 copy & structural invariants
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   coverGradientSchema,
@@ -15,12 +15,20 @@ import {
   patchBookSchema,
   upsertBookSchema,
 } from "../src/lib/cloud-schemas";
+import { readBoundedJson } from "../src/lib/api-body";
 import { parseBackup } from "../src/lib/backup";
 import { resolveFirebaseWebConfig } from "../src/lib/firebase";
+import { buildPublicEnv, resolvePublicSiteUrl } from "../src/lib/public-env";
+import { mergeReadingLog } from "../src/lib/reading-log";
 import { defaultPrefs, defaultReader, sanitizePrefs } from "../src/lib/store";
+import { isSafeReturnHash } from "../src/components/auth-provider";
 import {
+  annotationFingerprint,
+  bookmarkFingerprint,
   compareRemoteBook,
+  shouldSyncEntity,
   shouldUploadBook,
+  storyFingerprint,
 } from "../src/lib/cloud-sync";
 import {
   DEFAULT_COVER_GRADIENT,
@@ -273,10 +281,10 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
     expect(nextCfg).toContain("no-store, max-age=0");
   });
 
-  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1.1", () => {
+  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1.2", () => {
     const legalSrc = readFileSync(resolve(ROOT, "src/views/Legal.tsx"), "utf8");
-    expect(legalSrc).toContain("Version 2.1.1");
-    expect(legalSrc).toContain("Lemniscate v2.1.1");
+    expect(legalSrc).toContain("Version 2.1.2");
+    expect(legalSrc).toContain("Lemniscate v2.1.2");
     expect(legalSrc).not.toContain("Version 1.0");
     expect(legalSrc).not.toContain("Version 2.0");
     expect(legalSrc).not.toContain("hover:text-gold-800");
@@ -285,19 +293,196 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
       resolve(ROOT, "src/views/settings/sections/about.tsx"),
       "utf8",
     );
-    expect(aboutSrc).toContain("Lemniscate v2.1.1");
+    expect(aboutSrc).toContain("Lemniscate v2.1.2");
 
     const readmeSrc = readFileSync(resolve(ROOT, "README.md"), "utf8");
-    expect(readmeSrc).toContain("Version-2.1.1");
-    expect(readmeSrc).toContain("### v2.1.1");
+    expect(readmeSrc).toContain("Version-2.1.2");
+    expect(readmeSrc).toContain("### v2.1.2");
     expect(readmeSrc).toContain("readme-hero.svg");
     expect(readmeSrc).toContain("readme-companions.svg");
 
     const layoutSrc = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
-    expect(layoutSrc).toContain("Lemniscate 2.1.1");
-    expect(layoutSrc).toContain('softwareVersion: "2.1.1"');
+    expect(layoutSrc).toContain("Lemniscate 2.1.2");
+    expect(layoutSrc).toContain('softwareVersion: "2.1.2"');
 
     const faqSrc = readFileSync(resolve(ROOT, "src/lib/faq.ts"), "utf8");
     expect(faqSrc).toContain("Google Sign-In");
+  });
+
+  test("buildPublicEnv automates all NEXT_PUBLIC_* vars, forwards future public keys, and blocks private secrets", () => {
+    const auto = buildPublicEnv({
+      SQL_PASSWORD: "super-secret-password",
+      SQL_HOST: "10.0.0.5",
+      NEXT_PUBLIC_FUTURE_FLAG: "enabled",
+    });
+    expect(auto.NEXT_PUBLIC_FIREBASE_PROJECT_ID.length).toBeGreaterThan(0);
+    expect(auto.NEXT_PUBLIC_FIREBASE_API_KEY.length).toBeGreaterThan(0);
+    expect(auto.NEXT_PUBLIC_APP_VERSION).toBe("2.1.2");
+    expect(auto.NEXT_PUBLIC_SITE_URL).toBe("https://lemniscate02.vercel.app");
+    expect(auto.NEXT_PUBLIC_FUTURE_FLAG).toBe("enabled");
+    expect("SQL_PASSWORD" in auto).toBe(false);
+    expect("SQL_HOST" in auto).toBe(false);
+
+    const overridden = buildPublicEnv({
+      NEXT_PUBLIC_FIREBASE_API_KEY: "rotated-key",
+      APP_URL: "https://custom.lemniscate.app/",
+    });
+    expect(overridden.NEXT_PUBLIC_FIREBASE_API_KEY).toBe("rotated-key");
+    expect(overridden.NEXT_PUBLIC_SITE_URL).toBe("https://custom.lemniscate.app");
+    expect(resolvePublicSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "reader.example.com" })).toBe(
+      "https://reader.example.com",
+    );
+  });
+
+  test("readBoundedJson enforces HTTP 413 on oversized bodies and HTTP 400 on malformed JSON", async () => {
+    const okReq = new Request("http://localhost/api/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hello: "world" }),
+    });
+    const okRes = await readBoundedJson(okReq, 1024);
+    expect(okRes.ok).toBe(true);
+
+    const bigHeaderReq = new Request("http://localhost/api/test", {
+      method: "POST",
+      headers: { "content-length": "99999" },
+      body: JSON.stringify({ hello: "world" }),
+    });
+    const bigHeaderRes = await readBoundedJson(bigHeaderReq, 1024);
+    expect(bigHeaderRes.ok).toBe(false);
+    if (!bigHeaderRes.ok) expect(bigHeaderRes.status).toBe(413);
+
+    const bigBodyReq = new Request("http://localhost/api/test", {
+      method: "POST",
+      body: JSON.stringify({ pad: "x".repeat(2048) }),
+    });
+    const bigBodyRes = await readBoundedJson(bigBodyReq, 512);
+    expect(bigBodyRes.ok).toBe(false);
+    if (!bigBodyRes.ok) expect(bigBodyRes.status).toBe(413);
+
+    const badJsonReq = new Request("http://localhost/api/test", {
+      method: "POST",
+      body: "{not-json",
+    });
+    const badJsonRes = await readBoundedJson(badJsonReq, 1024);
+    expect(badJsonRes.ok).toBe(false);
+    if (!badJsonRes.ok) expect(badJsonRes.status).toBe(400);
+  });
+
+  test("delta cloud sync fingerprints skip unchanged marks/stories and upload edits", () => {
+    const bmA = bookmarkFingerprint({ bookId: "b1", chunkIndex: 2, label: "Ch 1", note: "Good" });
+    const bmB = bookmarkFingerprint({ bookId: "b1", chunkIndex: 2, label: "Ch 1", note: "Edited" });
+    expect(shouldSyncEntity(bmA, undefined)).toBe(true);
+    expect(shouldSyncEntity(bmA, bmA)).toBe(false);
+    expect(shouldSyncEntity(bmB, bmA)).toBe(true);
+
+    const anA = annotationFingerprint({
+      bookId: "b1",
+      chunkIndex: 3,
+      startOffset: 0,
+      endOffset: 10,
+      text: "Quote",
+      note: "Note",
+      color: "gold",
+    });
+    expect(shouldSyncEntity(anA, anA)).toBe(false);
+
+    const stA = storyFingerprint({
+      title: "Draft",
+      mode: "continue",
+      status: "done",
+      progress: 100,
+      step: "Complete",
+      body: "Once upon a time.",
+    });
+    expect(shouldSyncEntity(stA, stA)).toBe(false);
+  });
+
+  test("mergeReadingLog keeps maximum seconds per day and ignores invalid dates", () => {
+    const storage = new Map<string, string>();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    (globalThis as { localStorage?: Storage }).localStorage = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storage.set(k, v);
+      },
+      removeItem: (k: string) => {
+        storage.delete(k);
+      },
+      clear: () => storage.clear(),
+      key: () => null,
+      length: 0,
+    };
+    try {
+      storage.set(
+        "lemniscate:reading-log:v1",
+        JSON.stringify({ "2026-12-01": 600, "2026-12-02": 300 }),
+      );
+      const res = mergeReadingLog({
+        "2026-12-01": 400,
+        "2026-12-02": 900,
+        "2026-12-03": 1200,
+        "bad-date": 500,
+      });
+      expect(res.changed).toBe(true);
+      expect(res.merged["2026-12-01"]).toBe(600);
+      expect(res.merged["2026-12-02"]).toBe(900);
+      expect(res.merged["2026-12-03"]).toBe(1200);
+      expect(res.merged["bad-date"]).toBeUndefined();
+    } finally {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  });
+
+  test("PWA assets, manifest, robots.txt, and Command Palette ARIA combobox are wired", () => {
+    expect(existsSync(resolve(ROOT, "public/pwa-192x192.png"))).toBe(true);
+    expect(existsSync(resolve(ROOT, "public/pwa-512x512.png"))).toBe(true);
+    expect(existsSync(resolve(ROOT, "public/pwa-maskable-512x512.png"))).toBe(true);
+
+    const manifestSrc = readFileSync(resolve(ROOT, "src/app/manifest.ts"), "utf8");
+    expect(manifestSrc).toContain('id: "/"');
+    expect(manifestSrc).toContain('scope: "/"');
+    expect(manifestSrc).toContain('background_color: "#fbf9f5"');
+    expect(manifestSrc).toContain("/pwa-192x192.png");
+    expect(manifestSrc).toContain("/pwa-512x512.png");
+    expect(manifestSrc).toContain("/pwa-maskable-512x512.png");
+
+    const robotsTxt = readFileSync(resolve(ROOT, "public/robots.txt"), "utf8");
+    expect(robotsTxt).toContain("Disallow: /api/");
+
+    const headerSrc = readFileSync(resolve(ROOT, "src/components/header.tsx"), "utf8");
+    expect(headerSrc).toContain('role="combobox"');
+    expect(headerSrc).toContain('role="listbox"');
+    expect(headerSrc).toContain('role="option"');
+    expect(headerSrc).toContain("aria-activedescendant");
+    expect(headerSrc).not.toContain("export function AppHeader()");
+  });
+
+  test("Google sign-in uses embedded SignInModal with popup-free redirect, FedCM credential exchange, and safe return-hash checks", () => {
+    expect(isSafeReturnHash("#/library")).toBe(true);
+    expect(isSafeReturnHash("#/settings/profile")).toBe(true);
+    expect(isSafeReturnHash("#/reader/doc_123")).toBe(true);
+    expect(isSafeReturnHash("javascript:alert(1)")).toBe(false);
+    expect(isSafeReturnHash("https://evil.example")).toBe(false);
+    expect(isSafeReturnHash("#//evil.example")).toBe(false);
+    expect(isSafeReturnHash("#/bad<script>")).toBe(false);
+
+    const authSrc = readFileSync(
+      resolve(ROOT, "src/components/auth-provider.tsx"),
+      "utf8",
+    );
+    expect(authSrc).toContain("signInWithRedirect");
+    expect(authSrc).toContain("signInWithCredential");
+    expect(authSrc).toContain("<SignInModal");
+
+    const modalSrc = readFileSync(
+      resolve(ROOT, "src/components/sign-in-modal.tsx"),
+      "utf8",
+    );
+    expect(modalSrc).toContain("use_fedcm_for_prompt: true");
+    expect(modalSrc).toContain("detectEmbeddedIframe");
+
+    const autoEnv = buildPublicEnv({});
+    expect(autoEnv.NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID.length).toBeGreaterThan(0);
   });
 });

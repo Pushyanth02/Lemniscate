@@ -1,6 +1,6 @@
-# Security Policy — Lemniscate v2.1.1
+# Security Policy — Lemniscate v2.1.2
 
-Lemniscate v2.1.1 is a local-first reading room with optional private Google
+Lemniscate v2.1.2 is a local-first reading room with optional private Google
 cloud sync. By default, your library lives strictly in your browser's
 IndexedDB. If you choose to sign in with Google, your books, chapters,
 bookmarks, annotations, drafts, and reading logs sync to owner-isolated cloud
@@ -8,7 +8,7 @@ storage (Cloud Firestore and optional Cloud SQL PostgreSQL). AI companion
 requests always go directly from your browser to the provider you configure
 with your own API key (BYOK).
 
-## Security safeguards in v2.1.1
+## Security safeguards in v2.1.2
 
 - **BYOK AI keys stay in browser memory only.** Provider keys are never written
   to `localStorage`, `IndexedDB`, cloud databases, or server logs, and are
@@ -25,18 +25,22 @@ with your own API key (BYOK).
   images, cover gradients are allowlisted to safe CSS gradients/hex colors
   (blocking `url()` or CSS injection), backup files strip prototype-polluting
   keys, and persisted preferences are clamped to safe bounds.
-- **Firebase Web API key model & zero-code rotation.** Firebase web client
+- **Automated public env injection & zero-code rotation.** Firebase web client
   config (`firebase-applet-config.json`) contains a public browser project
   identifier, not a private backend credential; data access is enforced by
   `firestore.rules`, Authorized Domains, and Google Cloud Console API key
-  restrictions (HTTP referrers + Firebase APIs). Operators can override or
-  rotate the web key at any time using `NEXT_PUBLIC_FIREBASE_*` environment
-  variables without modifying source code.
-- **Defense-in-depth HTTP headers.** Both `vercel.json` and `next.config.ts`
-  send `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
+  restrictions (HTTP referrers + Firebase APIs). `next.config.ts` automatically
+  injects all `NEXT_PUBLIC_*` values at build time via `src/lib/public-env.ts`
+  (strictly filtering out non-public secrets), while allowing zero-code key
+  rotation via host environment overrides.
+- **Defense-in-depth HTTP headers & payload guards.** Both `vercel.json` and
+  `next.config.ts` send `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
   `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy`,
-  and `Cache-Control: no-store` on `/api/*`. Production CSP pins network access
-  to self, Firebase Auth, Cloud Firestore, and the six supported AI providers.
+  production `Strict-Transport-Security`, and `Cache-Control: no-store` on
+  `/api/*`. Every `/api/cloud/*` write route enforces strict byte-size payload
+  limits (returning HTTP `413` on oversized bodies). Production CSP pins network
+  access to self, Firebase Auth, Cloud Firestore, and the six supported AI
+  providers.
 
 ## Reporting a vulnerability
 

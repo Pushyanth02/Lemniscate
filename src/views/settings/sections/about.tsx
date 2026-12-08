@@ -1,5 +1,6 @@
 import { BookOpen, CheckCircle, Shield } from "@phosphor-icons/react";
 import { useNav, useShallow } from "../../../lib/store";
+import { PWAInstallButton } from "../../../components/pwa-controls";
 import { Button, Panel } from "../../../components/ui";
 
 /* About: what the room is, the documentation notes, the edition line. */
@@ -30,6 +31,7 @@ export function AboutSection() {
           </span>
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
+          <PWAInstallButton variant="button" />
           <Button
             size="sm"
             variant="outline"
@@ -84,7 +86,7 @@ export function AboutSection() {
         </ul>
         <p className="mt-6 pt-4 border-t border-ink-700 text-[11px] font-body text-mist-600 flex items-center gap-2 flex-wrap">
           <BookOpen className="w-3.5 h-3.5 text-gold-600 shrink-0" />
-          <span>Lemniscate v2.1.1 · Cloth &amp; Gilt edition</span>
+          <span>Lemniscate v2.1.2 · Cloth &amp; Gilt edition</span>
           <span className="opacity-60">·</span>
           <span className="opacity-70">
             Cormorant Garamond &amp; Instrument Sans · reader faces:

@@ -35,16 +35,20 @@ export function loadReadingLog(): ReadingLog {
   }
 }
 
+function trimLog(log: ReadingLog): ReadingLog {
+  const keys = Object.keys(log).sort();
+  if (keys.length > 120) {
+    for (const old of keys.slice(0, keys.length - 120)) delete log[old];
+  }
+  return log;
+}
+
 export function addReadingSeconds(seconds: number, now = new Date()): ReadingLog {
   if (seconds <= 0) return loadReadingLog();
   const log = loadReadingLog();
   const key = dateIso(now);
   log[key] = Math.round((log[key] ?? 0) + seconds);
-  // Keep only the last 120 days so storage stays tiny
-  const keys = Object.keys(log).sort();
-  if (keys.length > 120) {
-    for (const old of keys.slice(0, keys.length - 120)) delete log[old];
-  }
+  trimLog(log);
   try {
     localStorage.setItem(LOG_KEY, JSON.stringify(log));
   } catch {
@@ -52,6 +56,41 @@ export function addReadingSeconds(seconds: number, now = new Date()): ReadingLog
   }
   queueCloudReadingLog(key, log[key] ?? 0);
   return log;
+}
+
+/**
+ * Merges remote reading log entries into local storage by taking the maximum
+ * seconds recorded per ISO day (never losing local or cross-device progress)
+ * without echoing back to cloud sync.
+ */
+export function mergeReadingLog(
+  incoming: ReadingLog,
+): { merged: ReadingLog; changed: boolean } {
+  const local = loadReadingLog();
+  let changed = false;
+
+  for (const [k, rawVal] of Object.entries(incoming)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    const val = Math.round(Number(rawVal));
+    if (!Number.isFinite(val) || val <= 0) continue;
+    const prev = local[k] ?? 0;
+    if (val > prev) {
+      local[k] = val;
+      changed = true;
+    }
+  }
+
+  trimLog(local);
+
+  if (changed) {
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(local));
+    } catch {
+      /* storage full */
+    }
+  }
+
+  return { merged: local, changed };
 }
 
 export function readingSummary(

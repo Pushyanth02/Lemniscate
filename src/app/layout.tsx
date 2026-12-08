@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./fonts.css";
 import "./globals.css";
 import { FAQ_ITEMS } from "../lib/faq";
+import { resolvePublicSiteUrl } from "../lib/public-env";
 
-const SITE_URL = "https://lemniscate02.vercel.app";
+const SITE_URL = resolvePublicSiteUrl();
 const SITE_DESCRIPTION =
-  "Lemniscate 2.1.1 is a local-first AI reading room with optional encrypted Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline or synced across devices, with BYOK AI companions.";
+  "Lemniscate 2.1.2 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -15,7 +16,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#webapp`,
       name: "Lemniscate",
       alternateName: "Lemniscate reading room",
-      softwareVersion: "2.1.1",
+      softwareVersion: "2.1.2",
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       applicationCategory: "EducationalApplication",
@@ -124,9 +125,16 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Lemniscate",
+  },
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/pwa-192x192.png", type: "image/png", sizes: "192x192" },
+      { url: "/pwa-512x512.png", type: "image/png", sizes: "512x512" },
       { url: "/icon.svg", type: "image/svg+xml", sizes: "512x512" },
     ],
     shortcut: "/favicon.svg",
@@ -194,8 +202,8 @@ export default function RootLayout({
           httpEquiv="Content-Security-Policy"
           content={
             process.env.NODE_ENV === "production"
-              ? String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://www.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.google.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://*.googleapis.com https://firestore.googleapis.com https://*.firebaseapp.com https://*.web.app https://apis.google.com https://accounts.google.com https://www.gstatic.com https://ssl.gstatic.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.firebaseapp.com`
-              : String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://www.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.google.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://*.googleapis.com https://firestore.googleapis.com https://*.firebaseapp.com https://*.web.app https://apis.google.com https://accounts.google.com https://www.gstatic.com https://ssl.gstatic.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.firebaseapp.com`
+              ? String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://www.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.google.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://*.googleapis.com https://firestore.googleapis.com https://*.firebaseapp.com https://*.web.app https://apis.google.com https://accounts.google.com https://www.gstatic.com https://ssl.gstatic.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.firebaseapp.com`
+              : String.raw`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com https://accounts.google.com https://*.firebaseapp.com https://www.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.google.com; connect-src 'self' https://openrouter.ai https://generativelanguage.googleapis.com https://api.x.ai https://api.groq.com https://api.mistral.ai https://api.cerebras.ai https://*.googleapis.com https://firestore.googleapis.com https://*.firebaseapp.com https://*.web.app https://apis.google.com https://accounts.google.com https://www.gstatic.com https://ssl.gstatic.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.firebaseapp.com`
           }
         />
         <style>{`

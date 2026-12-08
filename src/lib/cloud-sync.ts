@@ -5,6 +5,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -131,6 +133,50 @@ export function shouldUploadBook(
   if (local.updatedAt > remote.updatedAt) return true;
   if ((local.lastReadAt ?? 0) > (remote.lastReadAt ?? 0)) return true;
   return false;
+}
+
+const FS_BOOKS_LIMIT = 250;
+const FS_CHAPTERS_LIMIT = 500;
+const FS_MARKS_LIMIT = 1000;
+const FS_STORIES_LIMIT = 250;
+
+export function bookmarkFingerprint(bm: {
+  bookId: string;
+  chunkIndex: number;
+  label: string;
+  note: string;
+}): string {
+  return `${bm.bookId}|${bm.chunkIndex}|${bm.label}|${bm.note}`;
+}
+
+export function annotationFingerprint(an: {
+  bookId: string;
+  chunkIndex: number;
+  startOffset: number;
+  endOffset: number;
+  text: string;
+  note: string;
+  color: string;
+}): string {
+  return `${an.bookId}|${an.chunkIndex}|${an.startOffset}|${an.endOffset}|${an.color}|${an.text}|${an.note}`;
+}
+
+export function storyFingerprint(st: {
+  title: string;
+  mode: string;
+  status: string;
+  progress: number;
+  step: string;
+  body: string;
+}): string {
+  return `${st.title}|${st.mode}|${st.status}|${st.progress}|${st.step}|${st.body.length}`;
+}
+
+export function shouldSyncEntity(
+  localFingerprint: string,
+  remoteFingerprint: string | undefined,
+): boolean {
+  return remoteFingerprint === undefined || remoteFingerprint !== localFingerprint;
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -306,7 +352,10 @@ async function upsertFirestoreBook(
 async function deleteFirestoreBook(user: User, bookId: string): Promise<void> {
   const path = `users/${user.uid}/books/${bookId}`;
   try {
-    const chCol = collection(db, "users", user.uid, "books", bookId, "chapters");
+    const chCol = query(
+      collection(db, "users", user.uid, "books", bookId, "chapters"),
+      limit(FS_CHAPTERS_LIMIT),
+    );
     const chSnaps = await getDocs(chCol);
     await Promise.all(chSnaps.docs.map((d) => deleteDoc(d.ref)));
     await deleteDoc(doc(db, "users", user.uid, "books", bookId));
@@ -445,6 +494,55 @@ async function deleteFirestoreStory(user: User, storyId: string): Promise<void> 
   }
 }
 
+function parseReadingLogJson(raw: unknown): Record<string, number> {
+  if (typeof raw !== "string" || !raw.trim()) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && v > 0) {
+        out[k] = Math.round(v);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+async function upsertFirestoreReadingLog(
+  user: User,
+  log: Record<string, number>,
+): Promise<void> {
+  const path = `users/${user.uid}/settings/workspace`;
+  const ref = doc(db, "users", user.uid, "settings", "workspace");
+  const readingLogJson = JSON.stringify(log).slice(0, 58_000);
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        ownerId: user.uid,
+        dailyMinutes: 30,
+        weeklyBooks: 1,
+        collections: [],
+        readingLogJson,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (existing.data().readingLogJson !== readingLogJson) {
+      await updateDoc(ref, {
+        readingLogJson,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
 /* ────────────────────────────────────────────────────────────
    Full Bi-Directional Sync (Cloud SQL + Firestore <-> IndexedDB)
    ──────────────────────────────────────────────────────────── */
@@ -508,6 +606,10 @@ interface SqlBootstrapResponse {
     error: string | null;
     createdAt: number;
   }>;
+  readingLogs?: Array<{
+    dateIso: string;
+    seconds: number;
+  }>;
 }
 
 export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult> {
@@ -541,6 +643,9 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
 
   // 3. Pull from Cloud SQL PostgreSQL (primary relational book store)
   const sqlRemoteVersions = new Map<string, BookVersionStamp>();
+  const sqlRemoteMarkFp = new Map<string, string>();
+  const sqlRemoteStoryFp = new Map<string, string>();
+  const sqlRemoteLogs = new Map<string, number>();
   const sqlBoot = await callCloudApi<SqlBootstrapResponse>(
     user,
     "/api/cloud/bootstrap",
@@ -613,6 +718,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
 
     for (const bm of sqlBoot.bookmarks) {
+      sqlRemoteMarkFp.set(bm.id, bookmarkFingerprint(bm));
       const existing = await idbGet<BookmarkRow>("bookmarks", bm.id);
       if (!existing) {
         await idbPut("bookmarks", {
@@ -628,6 +734,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
 
     for (const an of sqlBoot.annotations) {
+      sqlRemoteMarkFp.set(an.id, annotationFingerprint(an));
       const existing = await idbGet<AnnotationRow>("annotations", an.id);
       if (!existing) {
         await idbPut("annotations", {
@@ -646,6 +753,7 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
 
     for (const st of sqlBoot.stories) {
+      sqlRemoteStoryFp.set(st.id, storyFingerprint(st));
       const existing = await idbGet<StoryRow>("stories", st.id);
       if (!existing) {
         await idbPut("stories", {
@@ -663,13 +771,23 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
         });
       }
     }
+
+    for (const rl of sqlBoot.readingLogs ?? []) {
+      if (rl.dateIso && rl.seconds > 0) {
+        sqlRemoteLogs.set(rl.dateIso, rl.seconds);
+      }
+    }
   }
 
   // 4. Pull from Cloud Firestore (works both alongside Cloud SQL and standalone)
   const fsRemoteVersions = new Map<string, BookVersionStamp>();
+  const fsRemoteMarkFp = new Map<string, string>();
+  const fsRemoteStoryFp = new Map<string, string>();
+  let fsRemoteLogs: Record<string, number> = {};
   try {
-    const booksPath = `users/${user.uid}/books`;
-    const booksSnap = await getDocs(collection(db, "users", user.uid, "books"));
+    const booksSnap = await getDocs(
+      query(collection(db, "users", user.uid, "books"), limit(FS_BOOKS_LIMIT)),
+    );
     usedFirestore = true;
 
     for (const snap of booksSnap.docs) {
@@ -687,7 +805,10 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
       const decision = compareRemoteBook(local, remoteStamp);
       if (decision === "replace") {
         const chSnap = await getDocs(
-          collection(db, "users", user.uid, "books", id, "chapters"),
+          query(
+            collection(db, "users", user.uid, "books", id, "chapters"),
+            limit(FS_CHAPTERS_LIMIT),
+          ),
         );
         const chapters: Chapter[] = chSnap.docs
           .map((cd) => {
@@ -765,36 +886,55 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
       }
     }
 
-    const marksSnap = await getDocs(collection(db, "users", user.uid, "marks"));
+    const marksSnap = await getDocs(
+      query(collection(db, "users", user.uid, "marks"), limit(FS_MARKS_LIMIT)),
+    );
     for (const snap of marksSnap.docs) {
       const m = snap.data();
       const id = String(m.id ?? snap.id);
       if (m.kind === "bookmark") {
+        const bmObj = {
+          bookId: String(m.bookId ?? ""),
+          chunkIndex: Number(m.chunkIndex ?? 0),
+          label: String(m.label ?? ""),
+          note: String(m.note ?? ""),
+        };
+        fsRemoteMarkFp.set(id, bookmarkFingerprint(bmObj));
         const existing = await idbGet<BookmarkRow>("bookmarks", id);
         if (!existing) {
           await idbPut("bookmarks", {
             id,
             userId: localUserId,
-            documentId: String(m.bookId ?? ""),
-            chunkIndex: Number(m.chunkIndex ?? 0),
-            label: String(m.label ?? ""),
-            note: String(m.note ?? ""),
+            documentId: bmObj.bookId,
+            chunkIndex: bmObj.chunkIndex,
+            label: bmObj.label,
+            note: bmObj.note,
             createdAt: Number(m.clientCreatedAt ?? Date.now()),
           });
         }
       } else if (m.kind === "annotation") {
+        const anObj = {
+          bookId: String(m.bookId ?? ""),
+          chunkIndex: Number(m.chunkIndex ?? 0),
+          startOffset: Number(m.startOffset ?? 0),
+          endOffset: Number(m.endOffset ?? 0),
+          text: String(m.text ?? ""),
+          note: String(m.note ?? ""),
+          color: String(m.color ?? "gold"),
+        };
+        fsRemoteMarkFp.set(id, annotationFingerprint(anObj));
         const existing = await idbGet<AnnotationRow>("annotations", id);
         if (!existing) {
           await idbPut("annotations", {
             id,
             userId: localUserId,
-            documentId: String(m.bookId ?? ""),
-            chunkIndex: Number(m.chunkIndex ?? 0),
-            start: Number(m.startOffset ?? 0),
-            end: Number(m.endOffset ?? 0),
-            text: String(m.text ?? ""),
-            note: String(m.note ?? ""),
-            color: String(m.color ?? "gold") as AnnotationColor,
+            documentId: anObj.bookId,
+            chunkIndex: anObj.chunkIndex,
+            start: anObj.startOffset,
+            end: anObj.endOffset,
+            text: anObj.text,
+            note: anObj.note,
+            color: anObj.color as AnnotationColor,
             createdAt: Number(m.clientCreatedAt ?? Date.now()),
           });
         }
@@ -802,11 +942,23 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     }
 
     const storiesSnap = await getDocs(
-      collection(db, "users", user.uid, "stories"),
+      query(
+        collection(db, "users", user.uid, "stories"),
+        limit(FS_STORIES_LIMIT),
+      ),
     );
     for (const snap of storiesSnap.docs) {
       const s = snap.data();
       const id = String(s.id ?? snap.id);
+      const stObj = {
+        title: String(s.title ?? "Untitled"),
+        mode: String(s.mode ?? "continue"),
+        body: String(s.body ?? ""),
+        status: String(s.status ?? "done"),
+        progress: Number(s.progress ?? 100),
+        step: String(s.step ?? "Complete"),
+      };
+      fsRemoteStoryFp.set(id, storyFingerprint(stObj));
       const existing = await idbGet<StoryRow>("stories", id);
       if (!existing) {
         await idbPut("stories", {
@@ -814,19 +966,25 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
           userId: localUserId,
           sourceDocumentId:
             typeof s.sourceDocumentId === "string" ? s.sourceDocumentId : null,
-          title: String(s.title ?? "Untitled"),
-          mode: String(s.mode ?? "continue") as AnkaaMode,
-          body: String(s.body ?? ""),
-          status: String(s.status ?? "done") as StoryRow["status"],
-          progress: Number(s.progress ?? 100),
-          step: String(s.step ?? "Complete"),
+          title: stObj.title,
+          mode: stObj.mode as AnkaaMode,
+          body: stObj.body,
+          status: stObj.status as StoryRow["status"],
+          progress: stObj.progress,
+          step: stObj.step,
           error: null,
           createdAt: Number(s.clientCreatedAt ?? Date.now()),
         });
       }
     }
 
-    void booksPath;
+    // Pull workspace reading-log snapshot from Firestore settings/workspace
+    const prefsSnap = await getDoc(
+      doc(db, "users", user.uid, "settings", "workspace"),
+    );
+    if (prefsSnap.exists()) {
+      fsRemoteLogs = parseReadingLogJson(prefsSnap.data().readingLogJson);
+    }
   } catch (err) {
     try {
       handleFirestoreError(err, OperationType.LIST, `users/${user.uid}/books`);
@@ -865,9 +1023,15 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
     if (uploadedThis) uploadedBooks++;
   }
 
-  // 6. Push local marks & stories up to cloud
+  // 6. Push only new or modified local marks & stories up to cloud (delta sync)
   for (const bm of localBookmarks) {
-    if (usedCloudSql) {
+    const fp = bookmarkFingerprint({
+      bookId: bm.documentId,
+      chunkIndex: bm.chunkIndex,
+      label: bm.label,
+      note: bm.note,
+    });
+    if (usedCloudSql && shouldSyncEntity(fp, sqlRemoteMarkFp.get(bm.id))) {
       void callCloudApi(user, "/api/cloud/marks", {
         method: "POST",
         body: JSON.stringify({
@@ -881,13 +1045,22 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
         }),
       });
     }
-    if (usedFirestore) {
+    if (usedFirestore && shouldSyncEntity(fp, fsRemoteMarkFp.get(bm.id))) {
       void upsertFirestoreBookmark(user, bm).catch(() => {});
     }
   }
 
   for (const an of localAnnotations) {
-    if (usedCloudSql) {
+    const fp = annotationFingerprint({
+      bookId: an.documentId,
+      chunkIndex: an.chunkIndex,
+      startOffset: an.start,
+      endOffset: an.end,
+      text: an.text,
+      note: an.note,
+      color: an.color,
+    });
+    if (usedCloudSql && shouldSyncEntity(fp, sqlRemoteMarkFp.get(an.id))) {
       void callCloudApi(user, "/api/cloud/marks", {
         method: "POST",
         body: JSON.stringify({
@@ -904,20 +1077,55 @@ export async function syncLibraryWithCloud(user: User): Promise<CloudSyncResult>
         }),
       });
     }
-    if (usedFirestore) {
+    if (usedFirestore && shouldSyncEntity(fp, fsRemoteMarkFp.get(an.id))) {
       void upsertFirestoreAnnotation(user, an).catch(() => {});
     }
   }
 
   for (const st of localStories) {
-    if (usedCloudSql) {
+    const fp = storyFingerprint(st);
+    if (usedCloudSql && shouldSyncEntity(fp, sqlRemoteStoryFp.get(st.id))) {
       void callCloudApi(user, "/api/cloud/stories", {
         method: "POST",
         body: JSON.stringify(st),
       });
     }
-    if (usedFirestore) {
+    if (usedFirestore && shouldSyncEntity(fp, fsRemoteStoryFp.get(st.id))) {
       void upsertFirestoreStory(user, st).catch(() => {});
+    }
+  }
+
+  // 7. Merge & sync daily reading logs bi-directionally across local, Cloud SQL, and Firestore
+  if (typeof window !== "undefined") {
+    try {
+      const { mergeReadingLog } = await import("./reading-log");
+      const incomingLogs: Record<string, number> = { ...fsRemoteLogs };
+      for (const [dateKey, secs] of sqlRemoteLogs.entries()) {
+        incomingLogs[dateKey] = Math.max(incomingLogs[dateKey] ?? 0, secs);
+      }
+      const { merged } = mergeReadingLog(incomingLogs);
+
+      if (usedCloudSql) {
+        for (const [dateKey, secs] of Object.entries(merged)) {
+          if (secs > (sqlRemoteLogs.get(dateKey) ?? 0)) {
+            void callCloudApi(user, "/api/cloud/reading-log", {
+              method: "POST",
+              body: JSON.stringify({ dateIso: dateKey, seconds: secs }),
+            });
+          }
+        }
+      }
+
+      if (usedFirestore) {
+        const fsNeedsLog = Object.entries(merged).some(
+          ([dateKey, secs]) => secs > (fsRemoteLogs[dateKey] ?? 0),
+        );
+        if (fsNeedsLog) {
+          void upsertFirestoreReadingLog(user, merged).catch(() => {});
+        }
+      }
+    } catch {
+      // Non-fatal: reading log remains intact in localStorage
     }
   }
 
@@ -1077,6 +1285,8 @@ export function queueCloudStoryDelete(id: string): void {
   void deleteFirestoreStory(user, id).catch(() => {});
 }
 
+let readingLogFsTimer: ReturnType<typeof setTimeout> | null = null;
+
 export function queueCloudReadingLog(dateIso: string, seconds: number): void {
   if (!isBrowserReady() || !activeUser) return;
   const user = activeUser;
@@ -1084,4 +1294,14 @@ export function queueCloudReadingLog(dateIso: string, seconds: number): void {
     method: "POST",
     body: JSON.stringify({ dateIso, seconds }),
   });
+  if (readingLogFsTimer) clearTimeout(readingLogFsTimer);
+  readingLogFsTimer = setTimeout(() => {
+    readingLogFsTimer = null;
+    if (!activeUser || activeUser.uid !== user.uid) return;
+    void import("./reading-log")
+      .then(({ loadReadingLog }) =>
+        upsertFirestoreReadingLog(user, loadReadingLog()),
+      )
+      .catch(() => {});
+  }, 10_000);
 }

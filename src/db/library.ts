@@ -58,6 +58,12 @@ export interface PatchBookInput {
   lastReadAt?: number | null;
 }
 
+const BOOTSTRAP_BOOK_LIMIT = 500;
+const BOOTSTRAP_CHAPTER_LIMIT = 5000;
+const BOOTSTRAP_MARK_LIMIT = 2000;
+const BOOTSTRAP_STORY_LIMIT = 500;
+const BOOTSTRAP_LOG_LIMIT = 365;
+
 export async function getUserBootstrap(userUid: string) {
   try {
     const [
@@ -72,31 +78,38 @@ export async function getUserBootstrap(userUid: string) {
         .select()
         .from(books)
         .where(eq(books.userUid, userUid))
-        .orderBy(desc(books.updatedAt)),
+        .orderBy(desc(books.updatedAt))
+        .limit(BOOTSTRAP_BOOK_LIMIT),
       db
         .select()
         .from(bookChapters)
         .where(eq(bookChapters.userUid, userUid))
-        .orderBy(asc(bookChapters.bookId), asc(bookChapters.chapterIndex)),
+        .orderBy(asc(bookChapters.bookId), asc(bookChapters.chapterIndex))
+        .limit(BOOTSTRAP_CHAPTER_LIMIT),
       db
         .select()
         .from(bookmarks)
         .where(eq(bookmarks.userUid, userUid))
-        .orderBy(asc(bookmarks.chunkIndex)),
+        .orderBy(asc(bookmarks.chunkIndex))
+        .limit(BOOTSTRAP_MARK_LIMIT),
       db
         .select()
         .from(annotations)
         .where(eq(annotations.userUid, userUid))
-        .orderBy(desc(annotations.createdAt)),
+        .orderBy(desc(annotations.createdAt))
+        .limit(BOOTSTRAP_MARK_LIMIT),
       db
         .select()
         .from(stories)
         .where(eq(stories.userUid, userUid))
-        .orderBy(desc(stories.createdAt)),
+        .orderBy(desc(stories.createdAt))
+        .limit(BOOTSTRAP_STORY_LIMIT),
       db
         .select()
         .from(readingLogs)
-        .where(eq(readingLogs.userUid, userUid)),
+        .where(eq(readingLogs.userUid, userUid))
+        .orderBy(desc(readingLogs.dateIso))
+        .limit(BOOTSTRAP_LOG_LIMIT),
     ]);
 
     const chaptersByBook = new Map<
@@ -142,7 +155,8 @@ export async function listUserBooks(userUid: string) {
       .select()
       .from(books)
       .where(eq(books.userUid, userUid))
-      .orderBy(desc(books.updatedAt));
+      .orderBy(desc(books.updatedAt))
+      .limit(BOOTSTRAP_BOOK_LIMIT);
   } catch (err) {
     console.error("Cloud SQL list books failed:", err);
     throw new Error("Database operation failed");

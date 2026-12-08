@@ -1,11 +1,11 @@
-# Lemniscate v2.1.1 — Firestore, Cloud SQL & Client Security Specification
+# Lemniscate v2.1.2 — Firestore, Cloud SQL & Client Security Specification
 
 ## 1. Security Model & Data Invariants
 
 Every cloud record in Lemniscate is strictly **private and owner-isolated** under `/users/{userId}/...` (Firestore) and scoped by `user_uid = auth.uid` (Cloud SQL PostgreSQL).
 
 - **Authentication & Verification**:
-  - Client authentication uses Google Sign-In (`signInWithPopup`).
+  - Client authentication uses an embedded Google Sign-In dialog with popup-free same-tab redirect (`signInWithRedirect`) and browser-embedded Google Identity Services / FedCM (`signInWithCredential`).
   - Firestore rules require `request.auth != null && request.auth.token.email_verified == true`.
   - Cloud SQL API routes (`/api/cloud/*`) require a valid `Authorization: Bearer <Firebase ID Token>` verified server-side via `firebase-admin` `verifyIdToken`.
   - Firebase web config supports `NEXT_PUBLIC_FIREBASE_*` environment variable overrides for zero-code API key rotation in production.
