@@ -1,10 +1,11 @@
-/* Lemniscate offline shell — v9 (Lemniscate 2.1.2 release).
+/* Lemniscate offline shell — v10 (Lemniscate 2.2.0 release).
  *
- * v9: cache-generation bump for automated public env injection, popup-free Google
- * sign-in modal, delta cloud sync, bounded API limits, and full PNG/maskable PWA icons;
+ * v10: cache-generation bump for 12 parchment & gradient archive themes,
+ * live in-book search with inline match highlighting, per-book reader theme &
+ * typography memory, expanded global mark search, and Writing Desk .md/.html exports;
  * /api/* and /__/ auth paths always hit network.
  */
-const VERSION = "lemniscate-v9";
+const VERSION = "lemniscate-v10";
 
 /* Immutable, content-addressed or versioned assets (relative to scope): cache-first. */
 const IMMUTABLE = [

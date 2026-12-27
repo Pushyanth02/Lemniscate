@@ -9,7 +9,7 @@ import type {
   ReadingGoal,
 } from "./types";
 import type { ProviderId } from "./providers";
-import { isAccentId } from "./accents";
+import { DEFAULT_LIGHT_THEME_ID, normalizeAccentId } from "./accents";
 import { uid } from "./utils";
 
 const PREFS_KEY = "lemniscate:prefs";
@@ -49,7 +49,7 @@ export const defaultReader: ReaderSettings = {
   width: 68,
   theme: "light",
   focusMode: false,
-  accent: "gold",
+  accent: DEFAULT_LIGHT_THEME_ID,
   contrast: "normal",
   motion: true,
   animSpeed: 1,
@@ -98,7 +98,7 @@ export const DEFAULT_COMPANION_PRESETS: CompanionPreset[] = [
 
 export const defaultPrefs: Prefs = {
   reader: defaultReader,
-  accent: "gold",
+  accent: DEFAULT_LIGHT_THEME_ID,
   colorMode: "light",
   sidebarCollapsed: false,
   maxUploadMB: 25,
@@ -292,9 +292,9 @@ export function sanitizePrefs(raw: unknown): Prefs {
 
   // harden the provider field against hand-edited storage
   if (!VALID_PROVIDERS.has(merged.provider)) merged.provider = "openrouter";
-  // accent ids: only catalog members survive a hand edit
-  if (!isAccentId(merged.accent)) merged.accent = "gold";
-  if (!isAccentId(merged.reader.accent)) merged.reader.accent = "gold";
+  // accent ids: normalize legacy names and fall back to default Parchment
+  merged.accent = normalizeAccentId(merged.accent);
+  merged.reader.accent = normalizeAccentId(merged.reader.accent);
   // per-companion provider pins: valid bots and providers only
   merged.aiProviderByBot = sanitizeProviderByBot(merged.aiProviderByBot);
   // failover flag: coerce anything that isn't false to the safe default

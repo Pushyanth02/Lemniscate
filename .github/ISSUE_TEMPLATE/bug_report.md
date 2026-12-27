@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something broken in Lemniscate v2.1.2
+about: Something broken in Lemniscate v2.2.0
 labels: ["bug"]
 ---
 
@@ -18,7 +18,7 @@ labels: ["bug"]
 
 ## Environment
 
-- Lemniscate version: v2.1.2
+- Lemniscate version: v2.2.0
 - Browser (and version):
 - OS / Device:
 - Sync mode: Signed out (local-only) / Signed in with Google (cloud sync)

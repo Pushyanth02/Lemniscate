@@ -20,6 +20,12 @@ import { parseBackup } from "../src/lib/backup";
 import { resolveFirebaseWebConfig } from "../src/lib/firebase";
 import { buildPublicEnv, resolvePublicSiteUrl } from "../src/lib/public-env";
 import { mergeReadingLog } from "../src/lib/reading-log";
+import {
+  ACCENTS,
+  DEFAULT_DARK_THEME_ID,
+  DEFAULT_LIGHT_THEME_ID,
+  normalizeAccentId,
+} from "../src/lib/accents";
 import { defaultPrefs, defaultReader, sanitizePrefs } from "../src/lib/store";
 import { isSafeReturnHash } from "../src/components/auth-provider";
 import {
@@ -281,10 +287,10 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
     expect(nextCfg).toContain("no-store, max-age=0");
   });
 
-  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.1.2", () => {
+  test("Legal, About, README, layout, and FAQ copy accurately reflect Lemniscate v2.2.0", () => {
     const legalSrc = readFileSync(resolve(ROOT, "src/views/Legal.tsx"), "utf8");
-    expect(legalSrc).toContain("Version 2.1.2");
-    expect(legalSrc).toContain("Lemniscate v2.1.2");
+    expect(legalSrc).toContain("Version 2.2.0");
+    expect(legalSrc).toContain("Lemniscate v2.2.0");
     expect(legalSrc).not.toContain("Version 1.0");
     expect(legalSrc).not.toContain("Version 2.0");
     expect(legalSrc).not.toContain("hover:text-gold-800");
@@ -293,17 +299,17 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
       resolve(ROOT, "src/views/settings/sections/about.tsx"),
       "utf8",
     );
-    expect(aboutSrc).toContain("Lemniscate v2.1.2");
+    expect(aboutSrc).toContain("Lemniscate v2.2.0");
 
     const readmeSrc = readFileSync(resolve(ROOT, "README.md"), "utf8");
-    expect(readmeSrc).toContain("Version-2.1.2");
-    expect(readmeSrc).toContain("### v2.1.2");
+    expect(readmeSrc).toContain("Version-2.2.0");
+    expect(readmeSrc).toContain("### v2.2.0");
     expect(readmeSrc).toContain("readme-hero.svg");
     expect(readmeSrc).toContain("readme-companions.svg");
 
     const layoutSrc = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
-    expect(layoutSrc).toContain("Lemniscate 2.1.2");
-    expect(layoutSrc).toContain('softwareVersion: "2.1.2"');
+    expect(layoutSrc).toContain("Lemniscate 2.2.0");
+    expect(layoutSrc).toContain('softwareVersion: "2.2.0"');
 
     const faqSrc = readFileSync(resolve(ROOT, "src/lib/faq.ts"), "utf8");
     expect(faqSrc).toContain("Google Sign-In");
@@ -317,7 +323,7 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
     });
     expect(auto.NEXT_PUBLIC_FIREBASE_PROJECT_ID.length).toBeGreaterThan(0);
     expect(auto.NEXT_PUBLIC_FIREBASE_API_KEY.length).toBeGreaterThan(0);
-    expect(auto.NEXT_PUBLIC_APP_VERSION).toBe("2.1.2");
+    expect(auto.NEXT_PUBLIC_APP_VERSION).toBe("2.2.0");
     expect(auto.NEXT_PUBLIC_SITE_URL).toBe("https://lemniscate02.vercel.app");
     expect(auto.NEXT_PUBLIC_FUTURE_FLAG).toBe("enabled");
     expect("SQL_PASSWORD" in auto).toBe(false);
@@ -484,5 +490,76 @@ describe("server-side ownership & lazy DB initialization invariants", () => {
 
     const autoEnv = buildPublicEnv({});
     expect(autoEnv.NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID.length).toBeGreaterThan(0);
+  });
+
+  test("theme catalog includes Parchment, Walnut Study, and all 10 Gradient Archive themes with valid 5-stop gradients and safe migration", () => {
+    expect(ACCENTS.length).toBe(12);
+    const ids = ACCENTS.map((a) => a.id);
+    expect(ids).toContain("parchment");
+    expect(ids).toContain("walnut");
+    for (const legacyArchiveId of [
+      "sweep",
+      "clear-wave",
+      "light-river",
+      "sorbet",
+      "dream-veil",
+      "black-satin",
+      "gold-edge",
+      "ice-edge",
+      "violet-break",
+      "red-fan",
+    ]) {
+      expect(ids).toContain(legacyArchiveId);
+    }
+
+    expect(ACCENTS.filter((a) => a.mode === "light").length).toBe(6);
+    expect(ACCENTS.filter((a) => a.mode === "dark").length).toBe(6);
+    expect(DEFAULT_LIGHT_THEME_ID).toBe("parchment");
+    expect(DEFAULT_DARK_THEME_ID).toBe("walnut");
+    expect(defaultPrefs.accent).toBe("parchment");
+    expect(defaultReader.accent).toBe("parchment");
+
+    for (const theme of ACCENTS) {
+      expect(theme.stops.length).toBe(5);
+      for (const hex of theme.stops) {
+        expect(hex).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      }
+      expect(theme.gradient.startsWith("linear-gradient(")).toBe(true);
+      expect(theme.hint.length).toBeGreaterThan(10);
+    }
+
+    expect(normalizeAccentId("gold")).toBe("parchment");
+    expect(normalizeAccentId("sand")).toBe("parchment");
+    expect(normalizeAccentId("stone")).toBe("walnut");
+    expect(normalizeAccentId("clear-wave")).toBe("clear-wave");
+    expect(normalizeAccentId("nonexistent")).toBe("parchment");
+
+    const migrated = sanitizePrefs({
+      accent: "gold",
+      reader: { accent: "stone" },
+    });
+    expect(migrated.accent).toBe("parchment");
+    expect(migrated.reader.accent).toBe("walnut");
+
+    const layoutSrc = readFileSync(resolve(ROOT, "src/app/layout.tsx"), "utf8");
+    expect(layoutSrc).toContain("/^[a-z-]+$/");
+
+    const cssSrc = readFileSync(resolve(ROOT, "src/app/globals.css"), "utf8");
+    for (const theme of ACCENTS) {
+      const match = cssSrc.match(
+        new RegExp(`\\.dark\\[data-accent="${theme.id}"\\][^{]*\\{([^}]*)\\}`),
+      );
+      expect(match, `missing dark block for ${theme.id}`).not.toBeNull();
+      const block = match![1]!;
+      for (const token of [
+        "--color-mist-100",
+        "--color-ink-900",
+        "--surface-glass",
+        "--surface-hairline",
+        "--scrollbar-track",
+      ]) {
+        expect(block, `${theme.id} dark block missing ${token}`).toContain(token);
+      }
+    }
   });
 });

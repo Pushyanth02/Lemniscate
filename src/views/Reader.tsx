@@ -41,11 +41,26 @@ import {
 } from "../lib/data";
 import { globalChunkCount, chapterAtChunk } from "../lib/engine";
 import { accentColor } from "../lib/accents";
+import {
+  clearBookReaderOverride,
+  getBookReaderOverride,
+  hasAnyOverride,
+  resolveEffectiveReaderSettings,
+  saveBookReaderOverride,
+  type BookReaderOverride,
+} from "../lib/book-reader-prefs";
+import {
+  buildParagraphSegments,
+  findBookMatches,
+  stepMatchIndex,
+  type BookSearchMatch,
+} from "../lib/in-book-search";
 import { addReadingSeconds } from "../lib/reading-log";
 import type {
   AnnotationColor,
   AnnotationRow,
   Chapter,
+  ReaderSettings,
 } from "../lib/types";
 import { clamp, cx } from "../lib/utils";
 import {
@@ -63,6 +78,7 @@ import {
   ChapterIndexSheet,
   type CompanionTab,
 } from "./ReaderPanels";
+import { DocSearchBar } from "./reader-panels/doc-search-bar";
 
 /* Solid swatch colors for the annotation picker (dark chrome context). */
 const SWATCH: Record<AnnotationColor, string> = {
@@ -104,9 +120,74 @@ export default function Reader() {
   const contentQ = useDocContent(docId);
   const content = contentQ.data;
   const annotations = useAnnotations(docId);
-  const { prefs: rs, setReader } = usePrefs(
+  const { prefs: globalReader, setReader } = usePrefs(
     useShallow((s) => ({ prefs: s.prefs.reader, setReader: s.setReader })),
   );
+  const [bookOverride, setBookOverride] = useState<BookReaderOverride | null>(
+    null,
+  );
+  const [rememberForBook, setRememberForBook] = useState(false);
+
+  useEffect(() => {
+    const saved = getBookReaderOverride(docId);
+    setBookOverride(saved);
+    setRememberForBook(hasAnyOverride(saved));
+  }, [docId]);
+
+  const rs = useMemo(
+    () => resolveEffectiveReaderSettings(globalReader, bookOverride),
+    [globalReader, bookOverride],
+  );
+
+  const updateReaderSettings = useCallback(
+    (patch: Partial<ReaderSettings>) => {
+      if (docId && rememberForBook) {
+        const next = saveBookReaderOverride(docId, {
+          ...rs,
+          ...patch,
+        });
+        setBookOverride(next);
+      } else {
+        setReader(patch);
+      }
+    },
+    [docId, rememberForBook, rs, setReader],
+  );
+
+  const toggleRememberForBook = useCallback(
+    (next: boolean) => {
+      if (!docId) return;
+      setRememberForBook(next);
+      if (next) {
+        const saved = saveBookReaderOverride(docId, {
+          theme: rs.theme,
+          fontFamily: rs.fontFamily,
+          fontSize: rs.fontSize,
+          lineHeight: rs.lineHeight,
+          letterSpacing: rs.letterSpacing,
+          width: rs.width,
+          contrast: rs.contrast,
+          accent: rs.accent,
+        });
+        setBookOverride(saved);
+        toast("info", "Reader settings will now be remembered for this book.");
+      } else {
+        clearBookReaderOverride(docId);
+        setBookOverride(null);
+        toast("info", "Using your global reader defaults for this book.");
+      }
+    },
+    [docId, rs],
+  );
+
+  const resetBookOverride = useCallback(() => {
+    if (!docId) return;
+    clearBookReaderOverride(docId);
+    setBookOverride(null);
+    setRememberForBook(false);
+    toast("success", "Reset this book to your global reader defaults.");
+  }, [docId]);
+
   const isPaper = rs.theme === "light";
   const accentHex = accentColor(rs.accent);
   /* Mark backgrounds resolved per theme; stable identity so memoized
@@ -153,6 +234,8 @@ export default function Reader() {
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
   const [flashIdx, setFlashIdx] = useState<number | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [bmOpen, setBmOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
@@ -375,6 +458,63 @@ export default function Reader() {
     [scrollToChunk],
   );
 
+  /* ---------------- In-book search with live match highlighting ---------------- */
+  const activeSearchQuery = searchOpen ? searchQuery.trim() : "";
+  const searchMatches = useMemo(
+    () =>
+      activeSearchQuery.length >= 2
+        ? findBookMatches(chapters, activeSearchQuery)
+        : [],
+    [activeSearchQuery, chapters],
+  );
+
+  useEffect(() => {
+    setActiveMatchIdx(searchMatches.length > 0 ? 0 : -1);
+  }, [searchMatches.length, activeSearchQuery]);
+
+  // Reset search state cleanly when switching books.
+  useEffect(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setActiveMatchIdx(-1);
+  }, [docKey]);
+
+  const activeMatch =
+    activeMatchIdx >= 0 && activeMatchIdx < searchMatches.length
+      ? searchMatches[activeMatchIdx]
+      : null;
+
+  const focusSearchMatch = useCallback(
+    (match: BookSearchMatch) => {
+      setActiveMatchIdx(match.index);
+      setChunkIdx(match.gi);
+      setFocusIdx(match.gi);
+      if (scenesModeRef.current) {
+        pendingJumpRef.current = match.gi;
+        setScenesMode(false);
+        return;
+      }
+      requestAnimationFrame(() => {
+        const host = chunkRefs.current.get(match.gi);
+        const target =
+          host?.querySelector<HTMLElement>('[data-search-active="true"]') ??
+          host;
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    },
+    [],
+  );
+
+  const stepSearchMatch = useCallback(
+    (delta: 1 | -1) => {
+      if (searchMatches.length === 0) return;
+      const nextIdx = stepMatchIndex(activeMatchIdx, searchMatches.length, delta);
+      const nextMatch = searchMatches[nextIdx];
+      if (nextMatch) focusSearchMatch(nextMatch);
+    },
+    [searchMatches, activeMatchIdx, focusSearchMatch],
+  );
+
   /* Exit scene view and scroll the reader to a specific chunk within the
      current chapter. Used by ScenesView's "View source passage" CTA. The
      actual scroll happens in the pending-jump effect below — once scenesMode
@@ -543,8 +683,14 @@ export default function Reader() {
         gotoChapter(chapterIndex - 1);
         return;
       }
+      // Cmd/Ctrl+F opens in-book search with live match highlighting.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setSearchOpen(true);
+        return;
+      }
       // Letter shortcuts must not fire when a modifier is held (Ctrl+B,
-      // Cmd+S, Ctrl+F … belong to the browser/editor, not the reader).
+      // Cmd+S … belong to the browser/editor, not the reader).
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Letter shortcuts must not fire behind an open modal — Dialog/Sheet/
       // SearchOverlay own the keyboard while mounted.
@@ -720,9 +866,9 @@ export default function Reader() {
       data-rcontrast={rs.contrast}
       style={
         {
-          /* Paper theme: the page floats, so the room stays the app's warm
-             dark; other themes wash the whole scope with their own light. */
-          background: isPaper ? "transparent" : "var(--r-bg)",
+          /* Each reader theme applies its sunlit vellum, parchment, or walnut
+             cloth gradient wash across the reading room. */
+          background: "var(--r-bg-grad, var(--r-bg))",
           color: "var(--r-fg)",
           "--r-accent": isPaper
             ? `color-mix(in srgb, ${accentHex} 58%, #5f4b1e)`
@@ -770,7 +916,7 @@ export default function Reader() {
               <SpeakerHigh className="w-4 h-4" />
             </IconBtn>
             <IconBtn
-              label="Search in document ( / )"
+              label="Search in document (⌘F or /)"
               onClick={() => setSearchOpen((v) => !v)}
               active={searchOpen}
             >
@@ -950,9 +1096,13 @@ export default function Reader() {
         )}
 
         {searchOpen && (
-          <DocSearch
-            chapters={chapters}
-            onJump={jumpToChunk}
+          <DocSearchBar
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            matches={searchMatches}
+            activeIndex={activeMatchIdx}
+            onSelectMatch={focusSearchMatch}
+            onStep={stepSearchMatch}
             onClose={() => setSearchOpen(false)}
           />
         )}
@@ -1053,6 +1203,12 @@ export default function Reader() {
                     anns={anns}
                     markStyles={markStyles}
                     activeStart={sel && sel.gi === gi ? sel.start : null}
+                    searchQuery={activeSearchQuery}
+                    activeSearchOcc={
+                      activeMatch && activeMatch.gi === gi
+                        ? activeMatch.occurrence
+                        : null
+                    }
                     isSpeaking={speakingIdx === gi}
                     isFlashed={flashIdx === gi}
                     registerRef={registerChunk}
@@ -1201,7 +1357,7 @@ export default function Reader() {
             ["s", "Toggle Scene Atlas"],
             ["t", "Chapter index"],
             ["l", "Open companions (Luma · Ouro · Ankaa)"],
-            ["/", "Search in document"],
+            ["⌘ / ctrl + f · /", "Find in document"],
             ["⌘ / ctrl + k", "Global command palette"],
             ["?", "This panel"],
           ].map(([k, d]) => (
@@ -1236,6 +1392,13 @@ export default function Reader() {
       <ReaderSettingsSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        docTitle={doc.title}
+        effectiveSettings={rs}
+        onUpdateSettings={updateReaderSettings}
+        rememberForBook={rememberForBook}
+        hasBookOverride={hasAnyOverride(bookOverride)}
+        onToggleRememberForBook={toggleRememberForBook}
+        onResetBookOverride={resetBookOverride}
       />
     </div>
   );
@@ -1258,6 +1421,8 @@ const ChunkP = memo(function ChunkP({
   anns,
   markStyles,
   activeStart,
+  searchQuery,
+  activeSearchOcc,
   isSpeaking,
   isFlashed,
   dropcap,
@@ -1270,12 +1435,15 @@ const ChunkP = memo(function ChunkP({
   anns: AnnotationRow[];
   markStyles: Record<AnnotationColor, string>;
   activeStart: number | null;
+  searchQuery?: string;
+  activeSearchOcc?: number | null;
   isSpeaking?: boolean;
   isFlashed?: boolean;
   dropcap?: boolean;
   registerRef: (gi: number, el: HTMLElement | null) => void;
   onFocus: (gi: number) => void;
 }) {
+  const hasSearch = Boolean(searchQuery && searchQuery.length >= 2);
   return (
     <p
       data-gi={gi}
@@ -1300,8 +1468,15 @@ const ChunkP = memo(function ChunkP({
           : undefined,
       }}
     >
-      {anns.length
-        ? renderAnnotated(text, anns, activeStart, markStyles)
+      {anns.length || hasSearch
+        ? renderAnnotated(
+            text,
+            anns,
+            activeStart,
+            markStyles,
+            searchQuery ?? "",
+            activeSearchOcc ?? null,
+          )
         : text}
     </p>
   );
@@ -1324,168 +1499,60 @@ function renderAnnotated(
   anns: AnnotationRow[],
   activeStart: number | null,
   markStyles: Record<AnnotationColor, string>,
+  searchQuery = "",
+  activeSearchOcc: number | null = null,
 ) {
-  const out: React.ReactNode[] = [];
-  let cursor = 0;
-  let lastEnd = 0;
-  for (const a of anns) {
-    if (a.start < lastEnd) continue; // skip overlaps for render sanity
-    if (a.start > cursor) out.push(text.slice(cursor, a.start));
-    const base = markStyles[a.color];
-    out.push(
+  const segments = buildParagraphSegments(
+    text,
+    anns,
+    searchQuery,
+    activeSearchOcc,
+  );
+  return segments.map((seg) => {
+    const key = `${seg.start}-${seg.end}`;
+    if (!seg.ann && !seg.searchHit) return seg.text;
+
+    const annBg = seg.ann
+      ? activeStart === seg.ann.start
+        ? `color-mix(in srgb, ${markStyles[seg.ann.color]} 100%, var(--r-accent) 26%)`
+        : markStyles[seg.ann.color]
+      : undefined;
+
+    if (seg.searchHit) {
+      return (
+        <mark
+          key={key}
+          data-search-hit="true"
+          data-search-active={seg.searchActive ? "true" : "false"}
+          title={seg.ann ? seg.ann.note || seg.ann.text : undefined}
+          style={{
+            background: seg.searchActive
+              ? "color-mix(in srgb, var(--r-accent) 44%, #f7e49e)"
+              : "color-mix(in srgb, var(--r-accent) 22%, transparent)",
+            color: seg.searchActive ? "#1c1309" : "inherit",
+            boxShadow: seg.searchActive
+              ? "0 0 0 1.5px var(--r-accent)"
+              : "0 1px 0 color-mix(in srgb, var(--r-accent) 55%, transparent)",
+            borderRadius: "2px",
+          }}
+        >
+          {seg.text}
+        </mark>
+      );
+    }
+
+    const a = seg.ann!;
+    return (
       <mark
-        key={a.id}
+        key={key}
         title={a.note || a.text}
         data-active={activeStart === a.start ? "true" : "false"}
-        style={{
-          background:
-            activeStart === a.start
-              ? `color-mix(in srgb, ${base} 100%, var(--r-accent) 26%)`
-              : base,
-        }}
+        style={{ background: annBg }}
       >
-        {text.slice(a.start, a.end)}
-      </mark>,
+        {seg.text}
+      </mark>
     );
-    cursor = a.end;
-    lastEnd = a.end;
-  }
-  if (cursor < text.length) out.push(text.slice(cursor));
-  return out;
-}
-
-/* ---------------- in-document search ---------------- */
-
-function Highlighted({ snippet, needle }: { snippet: string; needle: string }) {
-  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts = snippet.split(new RegExp(`(${escaped})`, "ig"));
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.toLowerCase() === needle.toLowerCase() ? (
-          <mark
-            key={i}
-            style={{ background: "rgb(212 168 83 / 0.32)", color: "inherit" }}
-          >
-            {p}
-          </mark>
-        ) : (
-          <span key={i}>{p}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-function DocSearch({
-  chapters,
-  onJump,
-  onClose,
-}: {
-  chapters: Chapter[];
-  onJump: (gi: number) => void;
-  onClose: () => void;
-}) {
-  const [q, setQ] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-  // Escape closes the panel even when focus has moved from the input to a
-  // result row (the reader's own shortcut handler is disabled while a
-  // role=dialog surface is open).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  const results = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (needle.length < 2) return [];
-    const out: { gi: number; chapter: string; snippet: string }[] = [];
-    for (const ch of chapters) {
-      ch.chunks.forEach((c, i) => {
-        const idx = c.text.toLowerCase().indexOf(needle);
-        if (idx !== -1 && out.length < 60) {
-          out.push({
-            gi: ch.startChunk + i,
-            chapter: ch.title,
-            snippet: c.text.slice(
-              Math.max(0, idx - 40),
-              idx + needle.length + 60,
-            ),
-          });
-        }
-      });
-    }
-    return out;
-  }, [q, chapters]);
-
-  return (
-    <div
-      className="border-t border-ink-700 bg-ink-850"
-      role="dialog"
-      aria-label="Search in document"
-    >
-      <div className="max-w-3xl mx-auto px-4 sm:px-5 py-3">
-        <div className="flex items-center gap-2.5">
-          <MagnifyingGlass className="w-4 h-4 shrink-0 text-mist-500" />
-          <input
-            ref={inputRef}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              if (e.key === "Enter" && results[0]) {
-                onJump(results[0].gi);
-                onClose();
-              }
-            }}
-            placeholder="Search within this document…"
-            aria-label="Search within document"
-            className="flex-1 bg-transparent outline-none text-sm text-mist-100 placeholder:opacity-50 min-w-0"
-          />
-          <span className="text-[11px] font-mono tabular-nums shrink-0 hidden sm:inline text-mist-500">
-            {q.trim().length >= 2 ? `${results.length} found` : ""}
-          </span>
-          <button
-            onClick={onClose}
-            aria-label="Close search"
-            className="text-[10px] font-mono uppercase tracking-[0.1em] text-mist-500 hover:text-mist-200 shrink-0 px-2 py-1 rounded hover:bg-ink-750/50 transition-colors"
-          >
-            esc
-          </button>
-        </div>
-        {results.length > 0 && (
-          <ul
-            className="mt-3 max-h-56 overflow-y-auto space-y-1 pr-1"
-            style={{ scrollbarWidth: "thin" }}
-          >
-            {results.map((r) => (
-              <li key={r.gi}>
-                <button
-                  onClick={() => {
-                    onJump(r.gi);
-                    onClose();
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-lg transition-colors hover:bg-ink-750/70"
-                >
-                  <span className="block text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-500">
-                    {r.chapter}
-                  </span>
-                  <span className="block text-[13px] leading-snug text-mist-200">
-                    …<Highlighted snippet={r.snippet} needle={q.trim()} />…
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
+  });
 }
 
 /* ---------------- annotation popover ---------------- */

@@ -1,4 +1,4 @@
-# Lemniscate v2.1.2 — Firestore, Cloud SQL & Client Security Specification
+# Lemniscate v2.2.0 — Firestore, Cloud SQL & Client Security Specification
 
 ## 1. Security Model & Data Invariants
 

@@ -6,7 +6,7 @@ import { resolvePublicSiteUrl } from "../lib/public-env";
 
 const SITE_URL = resolvePublicSiteUrl();
 const SITE_DESCRIPTION =
-  "Lemniscate 2.1.2 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.";
+  "Lemniscate 2.2.0 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -16,7 +16,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#webapp`,
       name: "Lemniscate",
       alternateName: "Lemniscate reading room",
-      softwareVersion: "2.1.2",
+      softwareVersion: "2.2.0",
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       applicationCategory: "EducationalApplication",
@@ -171,8 +171,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf9f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#110f0d" },
+    { media: "(prefers-color-scheme: light)", color: "#f4eee1" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a120d" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -242,7 +242,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var r=localStorage.getItem('lemniscate:prefs');var p=r?JSON.parse(r):null;var m=p&&p.colorMode?p.colorMode:'light';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var el=document.documentElement;if(d){el.classList.add('dark');el.style.colorScheme='dark';}else{el.classList.remove('dark');el.style.colorScheme='light';}if(p&&typeof p.accent==='string'&&/^[a-z]+$/.test(p.accent)){el.dataset.accent=p.accent;}}catch(e){}})();",
+              "(function(){try{var r=localStorage.getItem('lemniscate:prefs');var p=r?JSON.parse(r):null;var m=p&&p.colorMode?p.colorMode:'light';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var el=document.documentElement;if(d){el.classList.add('dark');el.style.colorScheme='dark';}else{el.classList.remove('dark');el.style.colorScheme='light';}if(p&&typeof p.accent==='string'&&/^[a-z-]+$/.test(p.accent)){el.dataset.accent=p.accent;}}catch(e){}})();",
           }}
         />
         <script

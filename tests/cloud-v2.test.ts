@@ -22,7 +22,7 @@ import {
 
 const ROOT = resolve(import.meta.dir, "..");
 
-describe("Lemniscate v2.1.2 Cloud SQL Schema, Validation & Vercel Readiness", () => {
+describe("Lemniscate v2.2.0 Cloud SQL Schema, Validation & Vercel Readiness", () => {
   test("Drizzle schema defines all 7 required PostgreSQL tables", () => {
     expect(users).toBeDefined();
     expect(books).toBeDefined();
@@ -142,7 +142,7 @@ describe("Lemniscate v2.1.2 Cloud SQL Schema, Validation & Vercel Readiness", ()
     expect(readingLogSchema.safeParse({ dateIso: "bad-date", seconds: 900 }).success).toBe(false);
   });
 
-  test("package.json is upgraded to v2.1.2 with start, db:push scripts, devDependencies hygiene, and security overrides", () => {
+  test("package.json is upgraded to v2.2.0 with start, db:push scripts, devDependencies hygiene, and security overrides", () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
       version: string;
       scripts: Record<string, string>;
@@ -150,7 +150,7 @@ describe("Lemniscate v2.1.2 Cloud SQL Schema, Validation & Vercel Readiness", ()
       devDependencies?: Record<string, string>;
       overrides?: Record<string, string>;
     };
-    expect(pkg.version).toBe("2.1.2");
+    expect(pkg.version).toBe("2.2.0");
     expect(pkg.scripts.start).toBeDefined();
     expect(pkg.scripts["db:push"]).toBeDefined();
     expect(pkg.scripts["build:pages"]).toBeUndefined();

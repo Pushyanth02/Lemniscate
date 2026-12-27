@@ -1,7 +1,7 @@
-# Lemniscate v2.1.2 — Comprehensive Audit Report & Remediation Ledger
+# Lemniscate v2.2.0 — Comprehensive Audit Report & Remediation Ledger
 
 **Audit Date:** December 2026  
-**Codebase:** Lemniscate v2.1.2 (Next.js 16.5.0 App Router · React 19 · TypeScript · Tailwind CSS v4 · Zustand · IndexedDB · Cloud Firestore · Optional Cloud SQL PostgreSQL via Drizzle ORM)  
+**Codebase:** Lemniscate v2.2.0 (Next.js 16.5.0 App Router · React 19 · TypeScript · Tailwind CSS v4 · Zustand · IndexedDB · Cloud Firestore · Optional Cloud SQL PostgreSQL via Drizzle ORM)  
 **Audit Scope:** Full 5-pillar review covering Public Environment Automation, Security & Database Hardening, Architecture & Code Quality, UX/Accessibility/Visual Polish, Performance & Offline/Cloud Sync, and SEO/PWA/Deployment Readiness.
 
 ---
@@ -106,7 +106,7 @@ The following larger modules work cleanly and pass all lint/typecheck/unit check
 - **Visual Consistency (`src/app/not-found.tsx`):**
   - Aligned the 404 page canvas (`bg-ink-900`) and CTA button geometry (`rounded-lg`) with the Daylight Editorial design system.
 - **SEO & Metadata Polish (`src/app/layout.tsx`, `public/robots.txt`):**
-  - Trimmed `SITE_DESCRIPTION` from 167 to **150 characters** (optimal SERP length) while retaining `"Lemniscate 2.1.2"`.
+  - Trimmed `SITE_DESCRIPTION` from 167 to **150 characters** (optimal SERP length) while retaining `"Lemniscate 2.2.0"`.
   - Added `appleWebApp` metadata (`capable: true`, `statusBarStyle: "default"`, `title: "Lemniscate"`) and PNG icon links.
   - Added `Disallow: /api/` in `public/robots.txt`.
 
@@ -120,3 +120,14 @@ The following larger modules work cleanly and pass all lint/typecheck/unit check
 - **Automated Test Suite:** `bun test` → **all tests passing**, including new regression tests for `buildPublicEnv()`, `.env.example` hygiene, `readBoundedJson()` HTTP `413`/`400` bounds, delta sync fingerprints, `mergeReadingLog()`, Firestore array element guards, PWA icons/manifest, and ARIA combobox semantics.
 - **PDF Worker Alignment:** `bun run check:pdf-worker` → matched (`6.3.289`).
 - **Production Build:** `bun run build` (`compile_applet`) → clean production Next.js 16 build.
+
+---
+
+## v2.2.0 Release Addendum (December 2026)
+
+- **12 Parchment & Gradient Archive Themes:** Added photo-matched **Parchment** (light default) and **Walnut Study** (dark default) plus 10 gradient archive themes with ambient `.theme-canvas-wash`, `/noise.svg` texture, hyphenated anti-FOUC theme regex, legacy ID migration (`gold`/`sand` → `parchment`, `stone` → `walnut`), and hardened dark-mode contrast tokens (`--color-mist-*`, `--surface-glass`, `--surface-hairline`, `--scrollbar-*`) on `parchment`, `walnut`, and `black-satin`.
+- **Live In-Book Search (`src/lib/in-book-search.ts`, `src/views/reader-panels/doc-search-bar.tsx`):** Persistent find bar (`⌘F`/`Ctrl+F`/`/`), match counter, `Enter`/`Shift+Enter` navigation, compact expandable match list, and safe inline range merging alongside user annotations.
+- **Per-Book Reader Preferences (`src/lib/book-reader-prefs.ts`):** Validated `localStorage`-backed per-book overrides for theme, typography, width, contrast, and accent with **Remember for this book** toggle and reset action in `ReaderSettingsSheet`.
+- **Global Mark Search & Writing Desk Exports (`src/lib/search.ts`, `src/lib/story-export.ts`):** Expanded `⌘K` search across quotes, notes, colors, and kind keywords (`marks: 10`), and added `.md` and XSS-safe printable `.html` exports to `Create.tsx`.
+- **Service Worker & Tests:** Bumped `public/sw.js` to `lemniscate-v10` and added `tests/reader-enhancements.test.ts` (191 total unit & regression tests passing).
+

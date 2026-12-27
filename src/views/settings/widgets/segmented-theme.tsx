@@ -5,9 +5,18 @@ import { cx } from "../../../lib/utils";
    human-facing names and preview swatches change — the swatches show the
    actual reader-scope backgrounds (presentation only). */
 const READER_THEMES: Record<"light" | "dark" | "sepia", { label: string; swatch: string }> = {
-  light: { label: "Vellum", swatch: "#f6f3ea" },
-  dark: { label: "Cloth", swatch: "#101015" },
-  sepia: { label: "Parchment", swatch: "#efe5cd" },
+  light: {
+    label: "Vellum",
+    swatch: "linear-gradient(135deg, #fcf9f2 0%, #ece2cf 100%)",
+  },
+  dark: {
+    label: "Cloth",
+    swatch: "linear-gradient(135deg, #241912 0%, #120c08 100%)",
+  },
+  sepia: {
+    label: "Parchment",
+    swatch: "linear-gradient(135deg, #f5ebd4 0%, #e2d1ae 100%)",
+  },
 };
 
 export function SegmentedTheme() {

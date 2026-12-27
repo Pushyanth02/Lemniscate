@@ -1,13 +1,13 @@
 <div align="center">
 
 <a href="https://lemniscate02.vercel.app">
-  <img src="./public/readme-hero.svg" alt="Lemniscate v2.1.2 — Local-First AI Reading Room" width="100%" />
+  <img src="./public/readme-hero.svg" alt="Lemniscate v2.2.0 — Local-First AI Reading Room" width="100%" />
 </a>
 
 <br />
 
 [![Live App](https://img.shields.io/badge/Live%20Reading%20Room-lemniscate02.vercel.app-c9a24b?style=for-the-badge&logo=vercel&logoColor=0d1210)](https://lemniscate02.vercel.app)
-[![Version](https://img.shields.io/badge/Version-2.1.2-17221d?style=for-the-badge&labelColor=c9a24b&color=17221d)](#releases)
+[![Version](https://img.shields.io/badge/Version-2.2.0-17221d?style=for-the-badge&labelColor=c9a24b&color=17221d)](#releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Pushyanth02/Lemniscate/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=efeae0)](https://github.com/Pushyanth02/Lemniscate/actions/workflows/ci.yml)
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.5-0d1210?style=flat-square&logo=next.js&logoColor=efeae0)](https://nextjs.org/)
@@ -15,7 +15,7 @@
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4%20%40theme-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Cloud Sync](https://img.shields.io/badge/Sync-Cloud%20SQL%20%2B%20Firestore-c9a24b?style=flat-square&logo=firebase&logoColor=0d1210)](#deployment)
 [![Zero Proxy BYOK](https://img.shields.io/badge/AI-Direct%20BYOK%20%2B%20Offline%20Anchor-55917e?style=flat-square)](#zero-proxy-ai--security-model)
-[![Security Hardened](https://img.shields.io/badge/Security-v2.1.2%20Hardened-6cbb81?style=flat-square)](#security-hardening-v212)
+[![Security Hardened](https://img.shields.io/badge/Security-v2.2.0%20Hardened-6cbb81?style=flat-square)](#security-hardening-v220)
 
 <p align="center">
   <a href="#overview">Overview</a> •
@@ -47,7 +47,7 @@ When you choose to sign in with Google, Lemniscate mirrors your library privatel
     </td>
     <td width="33%" valign="top">
       <h3>Editorial Typography</h3>
-      Eight curated serif stacks (Literata, EB Garamond, Spectral, Source Serif 4, Bookerly, Georgia, Baskerville, Palatino), three lighting scopes, read-aloud audio sync, and Scene Mode.
+      Eight curated serif stacks (Literata, EB Garamond, Spectral, Source Serif 4, Bookerly, Georgia, Baskerville, Palatino), 12 parchment &amp; gradient archive themes, per-book reader memory, live in-book search, read-aloud audio sync, and Scene Mode.
     </td>
     <td width="33%" valign="top">
       <h3>Security-Hardened</h3>
@@ -70,7 +70,7 @@ When you choose to sign in with Google, Lemniscate mirrors your library privatel
 | :--- | :--- | :--- | :--- |
 | **Luma** | *Marginalia Conversationalist* | Token-by-token SSE streaming, BM25 chapter citations, quote extraction, side-by-side **Compare** mode | Extractive BM25 passage retrieval with scored inline evidence |
 | **Ouro** | *Seminar & Study Architect* | Zod-validated executive summaries, themes, character rosters, vocabulary, quizzes, **SM-2 flashcards**, and Markdown export (7-day content-hash cache) | TextRank sentence-graph summaries, YAKE bigram motifs, cloze quizzes & flashcards |
-| **Ankaa** | *Writing & Synthesis Desk* | Long-form essays, chapters, lore, and critiques (~2,500 words) via an **async background job queue** with live word counts & recovery | Multi-pass heuristic synthesis grounded in source chapters |
+| **Ankaa** | *Writing & Synthesis Desk* | Long-form essays, chapters, lore, and critiques (~2,500 words) via an **async background job queue** with live word counts, recovery, and `.md`/`.html` exports | Multi-pass heuristic synthesis grounded in source chapters |
 
 <p align="center">
   <img src="./public/readme-divider.svg" alt="" width="100%" />
@@ -106,7 +106,7 @@ graph TD
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                  LEMNISCATE v2.1.2 BROWSER RUNTIME                   │
+│                  LEMNISCATE v2.2.0 BROWSER RUNTIME                   │
 ├────────────────┬─────────────────────────────────┬───────────────────┤
 │ Ingestion      │ pdf.js worker + JSZip XML       │ Magic-Byte & Zip  │
 │ Engine         │ (EPUB, DOCX, PPTX, MD, HTML)    │ Bomb Protection   │
@@ -117,8 +117,8 @@ graph TD
 │ Orchestration  │ Meridian (6-Provider BYOK)      │ Anchor (100%      │
 │ Layer          │ Adaptive Health & Self-Repair   │ Offline NLP)      │
 ├────────────────┼─────────────────────────────────┼───────────────────┤
-│ Reader         │ 8 Editorial Serif Stacks        │ Read-Aloud Audio, │
-│ Runtime        │ Cloth · Vellum · Parchment      │ Scene Atlas, ⌘K   │
+│ Reader         │ 8 Serif Stacks · 12 Themes      │ Live Search, ⌘K,  │
+│ Runtime        │ Per-Book Memory · Read-Aloud    │ .md/.html Exports │
 └────────────────┴─────────────────────────────────┴───────────────────┘
 ```
 
@@ -157,7 +157,7 @@ Lemniscate verifies binary headers and enforces archive decompression budgets (`
            └──► Optional cloud sync verifies Firebase ID tokens + email_verified
 ```
 
-### Security Hardening (v2.1.2)
+### Security Hardening (v2.2.0)
 
 - **Bounded Streaming API Payloads & DB Guards**: Every `/api/cloud/*` write route parses JSON through a streaming byte-budget guard (`readBoundedJson()` returning HTTP `413` on oversized bodies and `400` on malformed JSON), Cloud SQL queries enforce explicit row `LIMIT` caps with `pool.on("error")` idle disconnect protection, and `firestore.rules` enforces list-element type and length checks (`isValidStringList`) on `tags` and `collections`.
 - **Automated Public Env Injection**: `src/lib/public-env.ts` + `next.config.ts` auto-inject `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_VERSION`, and any future `NEXT_PUBLIC_*` variables at build time while strictly excluding private server secrets (`SQL_*`). `.env.example` contains only optional private server-side database credentials.
@@ -172,9 +172,9 @@ See [`.github/SECURITY.md`](./.github/SECURITY.md), [`security_spec.md`](./secur
   <img src="./public/readme-divider.svg" alt="" width="100%" />
 </p>
 
-## ✦ Design System ("Cloth & Gilt")
+## ✦ Design System ("Parchment & Gradient Archive")
 
-Styled with Tailwind CSS v4 `@theme` tokens inspired by private library buckram bindings, gilt spine stamping, and fine book paper. Pairs **Cormorant Garamond** (display) with **Instrument Sans** (UI) and **JetBrains Mono** (shortcuts & data), with independent **Cloth** (dark), **Vellum** (light), and **Parchment** (sepia) reader scopes.
+Styled with Tailwind CSS v4 `@theme` tokens featuring **12 curated parchment and gradient archive themes** (6 light-native starting with **Parchment**, 6 dark-native starting with **Walnut Study**) with subtle ambient gradient washes and fine paper grain. Pairs **Cormorant Garamond** (display) with **Instrument Sans** (UI) and **JetBrains Mono** (shortcuts & data), with independent **Vellum** (light), **Parchment** (sepia), and **Cloth** (dark) reader scopes — optionally remembered per book.
 
 | Token | Value | Role |
 | :--- | :--- | :--- |
@@ -195,7 +195,7 @@ Styled with Tailwind CSS v4 `@theme` tokens inspired by private library buckram 
 | :--- | :--- | :--- |
 | <kbd>⌘</kbd> + <kbd>K</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> | Global | Open Universal Spotlight Search & Command Palette |
 | <kbd>Alt</kbd> + <kbd>→</kbd> / <kbd>←</kbd> | Reader | Next / Previous Chapter |
-| <kbd>/</kbd> | Reader | In-Document Search |
+| <kbd>/</kbd> or <kbd>⌘</kbd>+<kbd>F</kbd> | Reader | Live In-Book Search with Match Highlighting |
 | <kbd>L</kbd> | Reader | Toggle Luma & Ouro Margin Drawer |
 | <kbd>T</kbd> | Reader | Toggle Table of Contents |
 | <kbd>B</kbd> | Reader | Bookmark & Annotations |
@@ -251,7 +251,7 @@ bun run ci                # Run the entire CI pipeline locally
 
 ## ✦ Deployment
 
-Lemniscate v2.1.2 runs as a full-stack **Next.js 16** app on **Vercel** ([`https://lemniscate02.vercel.app`](https://lemniscate02.vercel.app)) with offline-first IndexedDB, automatic Firebase Auth + Cloud Firestore sync, and optional Cloud SQL PostgreSQL persistence (`/api/cloud/*`).
+Lemniscate v2.2.0 runs as a full-stack **Next.js 16** app on **Vercel** ([`https://lemniscate02.vercel.app`](https://lemniscate02.vercel.app)) with offline-first IndexedDB, automatic Firebase Auth + Cloud Firestore sync, and optional Cloud SQL PostgreSQL persistence (`/api/cloud/*`).
 
 ```bash
 # Deploy to Vercel Production
@@ -273,6 +273,15 @@ bun run build && bun run start
 </p>
 
 ## ✦ Releases
+
+### v2.2.0 — Parchment & Gradient Themes, Live In-Book Search, Per-Book Memory & Story Exports (December 2026)
+
+- **12 Parchment & Gradient Archive Themes**: Replaced flat accent dots with 5-stop gradient swatch cards spanning 6 light-native presets (anchored by **Parchment**) and 6 dark-native presets (anchored by **Walnut Study**), with ambient `.theme-canvas-wash`, subtle `/noise.svg` paper grain, hyphenated anti-FOUC theme restoration, automatic migration of retired v2.1.2 IDs (`gold`/`sand` → `parchment`, `stone` → `walnut`), and hardened dark-mode surface/contrast tokens across `parchment`, `walnut`, and `black-satin`.
+- **Live In-Book Search & Match Highlighting (`src/lib/in-book-search.ts`, `src/views/reader-panels/doc-search-bar.tsx`)**: Added a persistent find bar (`⌘F` / `Ctrl+F` / `/`) with live match counts (`1 / 5`), `Enter`/`Shift+Enter` Prev/Next stepping, a compact expandable match list, and inline passage highlights safely merged with user annotations so overlapping ranges never corrupt or drop prose.
+- **Per-Book Reader Theme & Typography Memory (`src/lib/book-reader-prefs.ts`)**: Readers can now toggle **Remember for this book** (and reset back to global defaults anytime) inside the Reader settings sheet to persist per-book theme, font family, size, line height, letter spacing, measure width, contrast, and accent in `localStorage`.
+- **Expanded Global Highlight & Note Search (`src/lib/search.ts`)**: Upgraded `⌘K` Universal Spotlight to search across highlight quotes, attached notes, bookmark text, book titles, highlight colors, and kind keywords (`highlight`, `note`, `bookmark`) with increased result capacity (`marks: 10`).
+- **Writing Desk Markdown & Printable HTML Exports (`src/lib/story-export.ts`, `src/views/Create.tsx`)**: Added clean **Export .md** and XSS-safe printable **Export .html** downloads on both the finished draft panel and preview dialog.
+- **PWA & Test Coverage**: Bumped service worker cache to `lemniscate-v10`, added `tests/reader-enhancements.test.ts`, and verified 191 passing unit & regression tests, strict TypeScript, ESLint + Firestore rules, PDF worker alignment, `bun audit` (0 vulnerabilities), and production Next.js Webpack build.
 
 ### v2.1.2 — Automated Public Env, Popup-Free Google Sign-In, Delta Sync & PWA Suite (December 2026)
 
@@ -317,5 +326,5 @@ bun run build && bun run start
 Private & proprietary. All rights reserved.
 
 <div align="center">
-  <sub>∞ Lemniscate v2.1.2 · Cloth &amp; Gilt edition · Read, annotate, create, return.</sub>
+  <sub>∞ Lemniscate v2.2.0 · Parchment &amp; Gradient edition · Read, annotate, create, return.</sub>
 </div>

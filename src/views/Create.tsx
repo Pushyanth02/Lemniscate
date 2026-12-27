@@ -18,6 +18,7 @@ import {
   XCircle,
   ChatCircleDots,
   Clock,
+  DownloadSimple,
 } from "@phosphor-icons/react";
 import { useNav, usePrefs, useShallow, toast } from "../lib/store";
 import { ARTWORK } from "../lib/artwork";
@@ -46,8 +47,13 @@ import {
   type AnkaaDepth,
 } from "../lib/ai";
 import { enqueueJob } from "../lib/jobs";
+import {
+  formatStoryHtml,
+  formatStoryMarkdown,
+  storySlug,
+} from "../lib/story-export";
 import type { AnkaaMode, StoryRow } from "../lib/types";
-import { fmtWords, timeAgo, uid, cx } from "../lib/utils";
+import { fmtWords, timeAgo, uid, cx, download } from "../lib/utils";
 import {
   Button,
   IconBtn,
@@ -666,6 +672,36 @@ export default function Create() {
                   <CopySimple className="w-3.5 h-3.5" />
                   Copy
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    download(
+                      `${storySlug(current.title)}.md`,
+                      formatStoryMarkdown(current),
+                      "text/markdown;charset=utf-8",
+                    );
+                    toast("success", "Exported draft as Markdown.");
+                  }}
+                >
+                  <DownloadSimple className="w-3.5 h-3.5" />
+                  Export .md
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    download(
+                      `${storySlug(current.title)}.html`,
+                      formatStoryHtml(current),
+                      "text/html;charset=utf-8",
+                    );
+                    toast("success", "Exported draft as printable HTML.");
+                  }}
+                >
+                  <DownloadSimple className="w-3.5 h-3.5" />
+                  Export .html
+                </Button>
               </div>
             )}
           </Panel>
@@ -850,8 +886,38 @@ export default function Create() {
                 ))}
               </div>
             </div>
-            <div className="mt-5 pt-4 border-t border-ink-700 flex flex-wrap items-center gap-3">
+            <div className="mt-5 pt-4 border-t border-ink-700 flex flex-wrap items-center gap-2.5">
               <div className="flex-1" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  download(
+                    `${storySlug(preview.title)}.md`,
+                    formatStoryMarkdown(preview),
+                    "text/markdown;charset=utf-8",
+                  );
+                  toast("success", "Exported draft as Markdown.");
+                }}
+              >
+                <DownloadSimple className="w-3.5 h-3.5" />
+                .md
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  download(
+                    `${storySlug(preview.title)}.html`,
+                    formatStoryHtml(preview),
+                    "text/html;charset=utf-8",
+                  );
+                  toast("success", "Exported draft as printable HTML.");
+                }}
+              >
+                <DownloadSimple className="w-3.5 h-3.5" />
+                .html
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"

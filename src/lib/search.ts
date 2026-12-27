@@ -62,7 +62,7 @@ export function searchLibraryContent(
   contents: DocContentRow[],
   bookmarks: BookmarkRow[],
   annotations: AnnotationRow[],
-  limits = { books: 6, marks: 6, passages: 8, perBookPassages: 2 },
+  limits = { books: 6, marks: 10, passages: 8, perBookPassages: 2 },
 ): CrossBookResults {
   const needle = query.trim().toLowerCase();
   const docById = new Map<string, DocumentRow>();
@@ -95,14 +95,17 @@ export function searchLibraryContent(
     .sort((a, b) => b.score - a.score)
     .slice(0, limits.books);
 
-  // 2. Bookmarks & annotations match
+  // 2. Bookmarks & annotations match (text, note, book title, color, or kind)
   const marks: MarkMatch[] = [];
   for (const b of bookmarks) {
     const doc = docById.get(b.documentId);
     if (!doc) continue;
     const labelHit = b.label.toLowerCase().includes(needle);
     const noteHit = b.note.toLowerCase().includes(needle);
-    if (!labelHit && !noteHit) continue;
+    const metaHit =
+      doc.title.toLowerCase().includes(needle) ||
+      (needle.length >= 3 && "bookmark".includes(needle));
+    if (!labelHit && !noteHit && !metaHit) continue;
     marks.push({
       id: `bm:${b.id}`,
       kind: "bookmark",
@@ -112,8 +115,10 @@ export function searchLibraryContent(
       label: b.label || "Bookmark",
       excerpt: noteHit
         ? extractSnippet(b.note, needle, 54)
-        : extractSnippet(b.label, needle, 54),
-      score: labelHit ? 3 : 2,
+        : labelHit
+          ? extractSnippet(b.label, needle, 54)
+          : extractSnippet(b.note || b.label || "Bookmark", needle, 54),
+      score: labelHit ? 3 : noteHit ? 2.5 : 1.5,
     });
   }
   for (const an of annotations) {
@@ -121,7 +126,12 @@ export function searchLibraryContent(
     if (!doc) continue;
     const textHit = an.text.toLowerCase().includes(needle);
     const noteHit = an.note.toLowerCase().includes(needle);
-    if (!textHit && !noteHit) continue;
+    const colorHit = an.color.toLowerCase() === needle;
+    const metaHit =
+      doc.title.toLowerCase().includes(needle) ||
+      (needle.length >= 3 && "highlight".includes(needle)) ||
+      (needle.length >= 3 && Boolean(an.note) && "note".includes(needle));
+    if (!textHit && !noteHit && !colorHit && !metaHit) continue;
     marks.push({
       id: `an:${an.id}`,
       kind: "annotation",
@@ -131,8 +141,10 @@ export function searchLibraryContent(
       label: an.note ? an.note.slice(0, 72) : "Highlight",
       excerpt: textHit
         ? extractSnippet(an.text, needle, 54)
-        : extractSnippet(an.note, needle, 54),
-      score: noteHit ? 3.5 : 2.5,
+        : noteHit
+          ? extractSnippet(an.note, needle, 54)
+          : extractSnippet(an.text || an.note, needle, 54),
+      score: noteHit ? 3.5 : textHit ? 2.8 : 1.8,
     });
   }
   marks.sort((a, b) => b.score - a.score);

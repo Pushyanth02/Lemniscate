@@ -1,6 +1,6 @@
-# Custom domain & deployment setup — Lemniscate v2.1.2
+# Custom domain & deployment setup — Lemniscate v2.2.0
 
-Lemniscate v2.1.2 is deployed as a full-stack **Next.js 16** application on
+Lemniscate v2.2.0 is deployed as a full-stack **Next.js 16** application on
 **Vercel** with `https://lemniscate02.vercel.app` as its live origin. This file
 records everything already wired in the codebase and the steps to attach a
 custom domain or rotate Firebase web keys when desired.

@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Lemniscate — Open the reading room",
     short_name: "Lemniscate",
     description:
-      "Lemniscate 2.1.2 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.",
+      "Lemniscate 2.2.0 is a local-first AI reading room with optional Google cloud sync. Read PDF, EPUB, DOCX, and Markdown offline with BYOK AI companions.",
     start_url: "/",
     scope: "/",
     display: "standalone",

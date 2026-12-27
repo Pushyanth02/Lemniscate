@@ -10,7 +10,7 @@ import { RouteDiagram, HeldLineDiagram } from "../diagrams";
 
 export function Instruments() {
   return (
-    <section className="border-y border-ink-700/60 bg-ink-900/60">
+    <section className="border-y border-ink-700/60 bg-ink-900/35">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
         <Reveal>
           <div className="flex items-end justify-between gap-6 flex-wrap mb-10 sm:mb-12">

@@ -1,12 +1,12 @@
 ---
 name: Feature request
-about: An idea for Lemniscate v2.1.2
+about: An idea for Lemniscate v2.2.0
 labels: ["enhancement"]
 ---
 
 ## The problem to solve
 
-<!-- What are you trying to do in Lemniscate v2.1.2 that the reading room makes hard or impossible? -->
+<!-- What are you trying to do in Lemniscate v2.2.0 that the reading room makes hard or impossible? -->
 
 ## Proposed solution
 

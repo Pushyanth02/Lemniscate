@@ -20,7 +20,7 @@ export function Cta({
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <section className="border-t border-ink-700 bg-ink-875">
+    <section className="border-t border-ink-700 bg-ink-875/55">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
         <Reveal>
           <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-10 lg:gap-14 items-center">

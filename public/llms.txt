@@ -1,24 +1,24 @@
-# Lemniscate v2.1.2
+# Lemniscate v2.2.0
 
 > A local-first AI reading room with optional private Google cloud sync where documents become living, interactive experiences. Read offline by default or sync your library across devices; AI companions run offline via Anchor or on free and frontier models you connect yourself (BYOK).
 
 ## About
 
-Lemniscate v2.1.2 is a local-first Next.js web application with optional Google Sign-In for private cloud sync. It ingests PDF, EPUB, DOCX, PPTX, Markdown, TXT, and HTML documents directly in the browser, parses them into chapters with an offline NLP engine ("Anchor" / LOA), and offers three AI companions that work either fully offline (extractive, grounded, citation-first) or with a provider key you supply.
+Lemniscate v2.2.0 is a local-first Next.js web application with optional Google Sign-In for private cloud sync. It ingests PDF, EPUB, DOCX, PPTX, Markdown, TXT, and HTML documents directly in the browser, parses them into chapters with an offline NLP engine ("Anchor" / LOA), and offers three AI companions that work either fully offline (extractive, grounded, citation-first) or with a provider key you supply.
 
 - URL: https://lemniscate02.vercel.app
-- Version: 2.1.2 (Cloth & Gilt edition)
+- Version: 2.2.0 (Parchment & Gradient edition)
 - Type: local-first web application with optional Firebase Auth + Cloud Firestore & Cloud SQL sync
 - Cost: free; bring-your-own-key for live AI (optional)
 - Privacy: your library stays in the browser (IndexedDB) by default, syncs strictly under your own user account only when signed in, and AI keys live in browser memory only (never persisted or synced)
 
 ## Key features
 
-- Library: local-first document storage (IndexedDB), optional cloud sync across devices, collections, custom covers, `⌘K` universal search
-- Reader: typography controls, eight serif stacks, three reading themes, read-aloud narration with paragraph highlight sync, annotations, bookmarks, in-document search, focus mode, Scene Atlas
+- Library: local-first document storage (IndexedDB), optional cloud sync across devices, collections, custom covers, `⌘K` universal search across books, highlights, notes, and colors
+- Reader: typography controls, eight serif stacks, 12 parchment & gradient archive themes, per-book reader theme & typography memory, live in-book search with inline match highlighting, read-aloud narration with paragraph highlight sync, annotations, bookmarks, focus mode, Scene Atlas
 - Luma: margin chat companion that answers with citations from the open book and supports side-by-side model Compare mode; runs offline via the Anchor engine or streams from a connected model
 - Ouro: study-set companion that builds summaries, themes, characters, vocabulary, quizzes, and SM-2 spaced-repetition flashcards with Markdown export
-- Ankaa: long-form writing companion with a background job queue that drafts original pieces or new chapters grounded in your book
+- Ankaa: long-form writing companion with a background job queue that drafts original pieces or new chapters grounded in your book, with clean Markdown (`.md`) and printable HTML (`.html`) exports
 - Insights: reading analytics, editable reading goals, and activity history
 - Offline engine (LOA / Anchor): TextRank extractive summarization, bigram keyword motifs, character detection with dialogue attribution, cloze quizzes with sourced distractors, passage retrieval, and mojibake-aware ingestion cleaning
 

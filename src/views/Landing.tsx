@@ -10,6 +10,7 @@ import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-
 import { CloudArrowUp, ArrowRight } from "@phosphor-icons/react";
 import { useNav } from "../lib/store";
 import { Button, Dialog, Textarea } from "../components/ui";
+import { GlowLayer } from "../components/brand";
 import { useDocuments, useQuery } from "../lib/data";
 import { idbLatestByComposite, getUserId } from "../lib/db";
 import type { AnnotationRow } from "../lib/types";
@@ -119,6 +120,8 @@ export default function Landing() {
         if (f) handoffFile(f);
       }}
     >
+      <GlowLayer variant="landing" />
+      <div className="relative z-10">
       <LandingHeader
         scrolled={scrolled}
         activeSection={activeSection}
@@ -171,6 +174,7 @@ export default function Landing() {
         onTerms={() => go("legal")}
         onPrivacy={() => go("legal", { sub: "privacy" })}
       />
+      </div>
 
       {/* Full-page drag handoff */}
       <AnimatePresence>

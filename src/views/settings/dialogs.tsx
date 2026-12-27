@@ -271,7 +271,7 @@ export function RestoreDialog({
                     {THEME_LABELS[prefs.reader.theme] ?? prefs.reader.theme}{" "}
                     reader theme, the{" "}
                     {ACCENTS.find((a) => a.id === prefs.accent)?.label.toLowerCase() ??
-                      "gilt"}{" "}
+                      "parchment"}{" "}
                     accent, accessibility and AI settings
                     {prefs.profile.name.trim()
                       ? ` — and the display name “${prefs.profile.name.trim()}”`

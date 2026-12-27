@@ -1,6 +1,6 @@
-# Security Policy — Lemniscate v2.1.2
+# Security Policy — Lemniscate v2.2.0
 
-Lemniscate v2.1.2 is a local-first reading room with optional private Google
+Lemniscate v2.2.0 is a local-first reading room with optional private Google
 cloud sync. By default, your library lives strictly in your browser's
 IndexedDB. If you choose to sign in with Google, your books, chapters,
 bookmarks, annotations, drafts, and reading logs sync to owner-isolated cloud
@@ -8,7 +8,7 @@ storage (Cloud Firestore and optional Cloud SQL PostgreSQL). AI companion
 requests always go directly from your browser to the provider you configure
 with your own API key (BYOK).
 
-## Security safeguards in v2.1.2
+## Security safeguards in v2.2.0
 
 - **BYOK AI keys stay in browser memory only.** Provider keys are never written
   to `localStorage`, `IndexedDB`, cloud databases, or server logs, and are

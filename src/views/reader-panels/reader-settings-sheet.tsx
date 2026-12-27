@@ -13,7 +13,7 @@ import {
   Toggle,
 } from "../../components/ui";
 import { defaultReader, usePrefs, useShallow } from "../../lib/store";
-import type { ReaderFontId } from "../../lib/types";
+import type { ReaderFontId, ReaderSettings } from "../../lib/types";
 import { ACCENTS } from "../../lib/accents";
 import { cx } from "../../lib/utils";
 
@@ -33,14 +33,30 @@ const FONT_OPTIONS: { value: ReaderFontId; label: string }[] = [
 export function ReaderSettingsSheet({
   open,
   onClose,
+  docTitle,
+  effectiveSettings,
+  onUpdateSettings,
+  rememberForBook,
+  hasBookOverride,
+  onToggleRememberForBook,
+  onResetBookOverride,
 }: {
   open: boolean;
   onClose: () => void;
+  docTitle?: string;
+  effectiveSettings?: ReaderSettings;
+  onUpdateSettings?: (patch: Partial<ReaderSettings>) => void;
+  rememberForBook?: boolean;
+  hasBookOverride?: boolean;
+  onToggleRememberForBook?: (next: boolean) => void;
+  onResetBookOverride?: () => void;
 }) {
   const { prefs, setReader } = usePrefs(
     useShallow((s) => ({ prefs: s.prefs, setReader: s.setReader })),
   );
-  const rs = prefs.reader;
+  const rs = effectiveSettings ?? prefs.reader;
+  const update = onUpdateSettings ?? setReader;
+
   return (
     <Sheet
       open={open}
@@ -50,6 +66,30 @@ export function ReaderSettingsSheet({
       width="max-w-sm"
     >
       <div className="p-4 sm:p-5 space-y-6">
+        {onToggleRememberForBook && (
+          <section className="rounded-xl border border-ink-700 bg-ink-850/75 p-3.5 space-y-2.5">
+            <Toggle
+              label="Remember for this book"
+              hint={
+                docTitle
+                  ? `Keep custom theme and typography just for “${docTitle}”.`
+                  : "Save custom theme and typography separately for this book."
+              }
+              checked={Boolean(rememberForBook)}
+              onChange={onToggleRememberForBook}
+            />
+            {hasBookOverride && onResetBookOverride && (
+              <button
+                type="button"
+                onClick={onResetBookOverride}
+                className="text-[11px] font-medium text-gold-400 hover:text-gold-300 transition-colors"
+              >
+                Use global defaults for this book
+              </button>
+            )}
+          </section>
+        )}
+
         <section>
           <h3 className="text-[10px] font-body font-medium uppercase tracking-[0.14em] text-mist-500 mb-3">
             Theme
@@ -57,23 +97,14 @@ export function ReaderSettingsSheet({
           <Segmented
             ariaLabel="Reader theme"
             value={rs.theme}
-            onChange={(v) => setReader({ theme: v })}
+            onChange={(v) => update({ theme: v })}
             options={[
               {
                 value: "light",
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <Sun className="w-3.5 h-3.5" />
-                    Paper
-                  </span>
-                ),
-              },
-              {
-                value: "dark",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Moon className="w-3.5 h-3.5" />
-                    Dark
+                    Vellum
                   </span>
                 ),
               },
@@ -82,14 +113,25 @@ export function ReaderSettingsSheet({
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <Coffee className="w-3.5 h-3.5" />
-                    Sepia
+                    Parchment
+                  </span>
+                ),
+              },
+              {
+                value: "dark",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Moon className="w-3.5 h-3.5" />
+                    Cloth
                   </span>
                 ),
               },
             ]}
           />
           <p className="text-[11px] text-mist-600 mt-2.5 leading-relaxed">
-            Reader themes are independent of the app theme.
+            {rememberForBook
+              ? "Changes apply to this book only."
+              : "Reader themes are independent of the app theme."}
           </p>
         </section>
 
@@ -101,7 +143,7 @@ export function ReaderSettingsSheet({
             label="Typeface"
             value={rs.fontFamily}
             onChange={(e) =>
-              setReader({ fontFamily: e.target.value as ReaderFontId })
+              update({ fontFamily: e.target.value as ReaderFontId })
             }
           >
             {FONT_OPTIONS.map((f) => (
@@ -118,7 +160,7 @@ export function ReaderSettingsSheet({
               max={26}
               step={1}
               unit="px"
-              onChange={(v) => setReader({ fontSize: v })}
+              onChange={(v) => update({ fontSize: v })}
             />
             <Slider
               label="Line height"
@@ -126,7 +168,7 @@ export function ReaderSettingsSheet({
               min={1.3}
               max={2.2}
               step={0.05}
-              onChange={(v) => setReader({ lineHeight: v })}
+              onChange={(v) => update({ lineHeight: v })}
             />
             <Slider
               label="Letter spacing"
@@ -135,7 +177,7 @@ export function ReaderSettingsSheet({
               max={25}
               step={1}
               unit={rs.letterSpacing ? ` ${rs.letterSpacing / 100}em` : ""}
-              onChange={(v) => setReader({ letterSpacing: v })}
+              onChange={(v) => update({ letterSpacing: v })}
             />
             <Slider
               label="Reading width"
@@ -144,19 +186,19 @@ export function ReaderSettingsSheet({
               max={92}
               step={1}
               unit="ch"
-              onChange={(v) => setReader({ width: v })}
+              onChange={(v) => update({ width: v })}
             />
           </div>
           <div
-            className="hairline rounded-xl p-4 mt-3 relative overflow-hidden"
+            className="hairline rounded-xl p-4 mt-3 overflow-hidden"
             style={{
               fontFamily: `var(--font-${rs.fontFamily})`,
               fontSize: `${rs.fontSize * 0.82}px`,
               lineHeight: rs.lineHeight,
             }}
           >
-            <span className="absolute top-2 right-2 text-[9px] font-body font-medium uppercase tracking-[0.14em] text-mist-600">
-              preview
+            <span className="block mb-1.5 text-[9px] font-body font-medium uppercase tracking-[0.14em] text-mist-600 leading-none">
+              Preview
             </span>
             The lamp kept its post, and the threshold became what thresholds are
             secretly for.
@@ -180,15 +222,15 @@ export function ReaderSettingsSheet({
                 role="radio"
                 aria-checked={rs.accent === a.id}
                 aria-label={a.label}
-                title={a.label}
-                onClick={() => setReader({ accent: a.id })}
+                title={`${a.label} — ${a.hint}`}
+                onClick={() => update({ accent: a.id })}
                 className={cx(
                   "w-9 h-9 shrink-0 rounded-full border-2 transition-transform press",
                   rs.accent === a.id
                     ? "border-mist-100 scale-110 shadow-[0_0_12px_var(--acc-glow)]"
-                    : "border-transparent hover:scale-105",
+                    : "border-ink-600/60 hover:scale-105",
                 )}
-                style={{ background: a.color }}
+                style={{ background: a.gradient }}
               />
             ))}
           </div>
@@ -201,7 +243,7 @@ export function ReaderSettingsSheet({
           <Toggle
             label="Focus mode"
             hint="Dim surrounding paragraphs; nothing is hidden."
-            checked={rs.focusMode}
+            checked={prefs.reader.focusMode}
             onChange={(v) => setReader({ focusMode: v })}
           />
           <div className="py-2">
@@ -209,7 +251,7 @@ export function ReaderSettingsSheet({
             <Segmented
               ariaLabel="Contrast"
               value={rs.contrast}
-              onChange={(v) => setReader({ contrast: v })}
+              onChange={(v) => update({ contrast: v })}
               options={[
                 { value: "normal", label: "Normal" },
                 { value: "high", label: "High" },
@@ -219,13 +261,13 @@ export function ReaderSettingsSheet({
           <Toggle
             label="Motion"
             hint="Disable decorative animation across the app."
-            checked={rs.motion}
+            checked={prefs.reader.motion}
             onChange={(v) => setReader({ motion: v })}
           />
-          {rs.motion && (
+          {prefs.reader.motion && (
             <Slider
               label="Animation speed"
-              value={rs.animSpeed}
+              value={prefs.reader.animSpeed}
               min={0.5}
               max={1.5}
               step={0.1}
@@ -236,7 +278,7 @@ export function ReaderSettingsSheet({
           <Toggle
             label="Keyboard hints"
             hint="Show shortcut affordances in the reader."
-            checked={rs.kbdHints}
+            checked={prefs.reader.kbdHints}
             onChange={(v) => setReader({ kbdHints: v })}
           />
         </section>
@@ -244,12 +286,19 @@ export function ReaderSettingsSheet({
         <Button
           variant="outline"
           className="w-full"
-          onClick={() => setReader(defaultReader)}
+          onClick={() => {
+            if (rememberForBook && onResetBookOverride) {
+              onResetBookOverride();
+            } else {
+              setReader(defaultReader);
+            }
+          }}
         >
           <ArrowCounterClockwise className="w-4 h-4" />
-          Reset to defaults
+          {rememberForBook ? "Reset book to global defaults" : "Reset to defaults"}
         </Button>
       </div>
     </Sheet>
   );
 }
+

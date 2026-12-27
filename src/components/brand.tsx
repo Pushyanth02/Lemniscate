@@ -147,19 +147,20 @@ export function ParticleField({
   return null;
 }
 
-/** Subtle archival paper grain for interior workspace — quiet and light-aware. */
+/** Ambient parchment & gradient wash driven by the active theme's pigment stops. */
 export function AppAmbient() {
   return (
-    <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden>
+    <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden>
+      <div className="theme-canvas-wash absolute inset-0" />
       <div
-        className="absolute inset-0 opacity-[0.025] dark:opacity-[0.035]"
+        className="absolute inset-0 opacity-[0.04] dark:opacity-[0.05] mix-blend-multiply dark:mix-blend-soft-light"
         style={{ backgroundImage: "url(/noise.svg)" }}
       />
     </div>
   );
 }
 
-/** Subtle daylight wash — restrained, archival, never neon. */
+/** Sunlit parchment & theme gradient wash behind editorial hero sections. */
 export function GlowLayer({
   variant = "landing",
 }: {
@@ -171,12 +172,24 @@ export function GlowLayer({
       className="absolute inset-0 overflow-hidden pointer-events-none"
       aria-hidden
     >
+      <div className="theme-canvas-wash absolute inset-0" />
       <div
-        className="absolute -top-48 right-[-8%] w-160 h-140 rounded-full opacity-40 dark:opacity-60"
+        className="absolute -top-40 -right-24 w-[42rem] h-[36rem] rounded-full opacity-75 blur-2xl"
         style={{
           background:
-            "radial-gradient(circle, color-mix(in srgb, var(--acc) 7%, transparent), transparent 68%)",
+            "radial-gradient(circle, color-mix(in srgb, var(--theme-mesh-a) calc(var(--theme-mesh-alpha) * 1.15), transparent), transparent 68%)",
         }}
+      />
+      <div
+        className="absolute top-[22%] -left-28 w-[34rem] h-[34rem] rounded-full opacity-65 blur-2xl"
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in srgb, var(--theme-mesh-b) calc(var(--theme-mesh-alpha) * 0.9), transparent), transparent 70%)",
+        }}
+      />
+      <div
+        className="absolute inset-0 opacity-[0.045] dark:opacity-[0.05] mix-blend-multiply dark:mix-blend-soft-light"
+        style={{ backgroundImage: "url(/noise.svg)" }}
       />
     </div>
   );
